@@ -21,6 +21,29 @@ npm run dev
 | `npm test` | Runs the unit tests |
 | `npm run e2e` | Runs the browser tests against the last build, in installed Chrome and Playwright's WebKit |
 
+## Publish it on Vercel, under the personal site
+
+`vercel.json` holds the settings. It builds with `BASE_PATH=/games/adventure-game/`, so the game runs at that path and also
+at the project's own address.
+
+1. In Vercel, import this repo as a new project. No settings need to change. Note the address it gets.
+2. In the site's `next.config.mjs`, add this inside `nextConfig`, with that address in place of `YOUR-PROJECT`:
+
+   ```js
+   rewrites: async () => [
+     { source: "/games/adventure-game/:path*", destination: "https://YOUR-PROJECT.vercel.app/:path*" },
+   ],
+   ```
+
+3. In the site's `content/projects.ts`, give the game's project this link:
+
+   ```ts
+   link: { label: "Play", href: "/games/adventure-game" },
+   ```
+
+The site reads each card's last commit date from GitHub, so a card needs a public repo. This repo is private: make it public
+before you add its card, or the site's build fails.
+
 ## How to play
 
 Tap a place and the truck or boat finds its own way there. Dragging, swiping, the arrow keys and WASD work too. Tap
