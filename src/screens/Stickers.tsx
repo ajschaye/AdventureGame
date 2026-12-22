@@ -112,18 +112,19 @@ type LooseProps = {
 function Loose({ n, trail, testId, sticker, won, spot, onDrop, onTap }: LooseProps) {
   const [wiggles, setWiggles] = useState(0);
   const [shift, setShift] = useState<Point | null>(null);
-  const grip = useRef<{ start: Point; middle: Point; dragged: boolean } | null>(null);
+  const grip = useRef<{ id: number; start: Point; middle: Point; dragged: boolean } | null>(null);
   const skipClick = useRef(false);
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!won || grip.current) return;
+    // The first finger keeps the sticker, whatever other fingers do.
+    if (!won || (grip.current && grip.current.id !== e.pointerId)) return;
     const box = e.currentTarget.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
-    grip.current = { start: { x: e.clientX, y: e.clientY }, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, dragged: false };
+    grip.current = { id: e.pointerId, start: { x: e.clientX, y: e.clientY }, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, dragged: false };
     skipClick.current = false;
   };
   const move = (e: PointerEvent) => {
-    if (!grip.current) return;
+    if (grip.current?.id !== e.pointerId) return;
     const by = { x: e.clientX - grip.current.start.x, y: e.clientY - grip.current.start.y };
     if (!grip.current.dragged && Math.hypot(by.x, by.y) < SLIP) return;
     if (!grip.current.dragged) play('pop');
@@ -132,9 +133,10 @@ function Loose({ n, trail, testId, sticker, won, spot, onDrop, onTap }: LoosePro
   };
   const up = (e: PointerEvent) => {
     const held = grip.current;
+    if (held?.id !== e.pointerId) return;
     grip.current = null;
     setShift(null);
-    if (!held?.dragged) return;
+    if (!held.dragged) return;
     skipClick.current = true;
     if (e.type === 'pointerup') onDrop({ x: held.middle.x + e.clientX - held.start.x, y: held.middle.y + e.clientY - held.start.y });
   };
@@ -159,6 +161,7 @@ function Loose({ n, trail, testId, sticker, won, spot, onDrop, onTap }: LoosePro
       onPointerUp={up}
       onPointerCancel={up}
       onClick={() => {
+        if (grip.current) return;
         if (skipClick.current) return void (skipClick.current = false);
         setWiggles(wiggles + 1);
         if (won) onTap();
