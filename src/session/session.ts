@@ -16,7 +16,7 @@ export type Pace = {
 
 export const PACES: Readonly<Record<'little' | 'big', Pace>> = {
   little: { stepMs: 220, hintMs: 7000, patrolMs: 1300 },
-  big: { stepMs: 170, hintMs: 14000, patrolMs: 1000 },
+  big: { stepMs: 170, hintMs: 14000, patrolMs: 1200 },
 };
 
 export const ARRIVE_MS = 1200;

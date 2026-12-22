@@ -60,12 +60,15 @@ export function Win({ theme, trail, prize, friend, from, onNext, onReplay }: Win
       setLanded(true);
       if (prize.kind !== 'sticker') play('burst');
     }, FLY_MS);
-    const buttons = setTimeout(() => setReady(true), FLY_MS + NEXT_MS);
-    return () => {
-      clearTimeout(land);
-      clearTimeout(buttons);
-    };
+    return () => clearTimeout(land);
   }, []);
+
+  // Counted from the landing itself, so a slow tablet never cuts the celebration short.
+  useEffect(() => {
+    if (!landed) return;
+    const buttons = setTimeout(() => setReady(true), NEXT_MS);
+    return () => clearTimeout(buttons);
+  }, [landed]);
 
   const dancer = theme.friends.find((f) => f !== friend)!;
   return (
