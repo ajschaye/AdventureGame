@@ -51,9 +51,10 @@ export function wayTo(state: State, goal: Cell, pushy = false): Dir | null {
   return way?.[0]?.dir ?? null;
 }
 
-/** The road from one cell to another, for showing. Gates and patrols do not count. */
+/** The road from one cell to another, for showing. Patrols do not count. It goes through a shut gate only when it must. */
 export function roadBetween(state: State, from: Cell, to: Cell): Cell[] {
-  const open = state.open.map(() => true);
-  const way = search({ ...state, vehicle: from, open }, to, { patrols: true, gates: true }) ?? [];
-  return [from, ...way.map((leg) => leg.into)];
+  const here = { ...state, vehicle: from };
+  const allOpen = { ...here, open: state.open.map(() => true) };
+  const way = search(here, to, { patrols: true, gates: false }) ?? search(allOpen, to, { patrols: true, gates: true });
+  return [from, ...(way ?? []).map((leg) => leg.into)];
 }
