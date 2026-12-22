@@ -4,7 +4,7 @@ import { getLevel, getSurprise, LEVELS, TRAILS, WORLDS } from '../src/engine/lev
 import { roadBetween } from '../src/engine/route.ts';
 import { createGame, patrolCell, targetAt } from '../src/engine/rules.ts';
 import type { Cell, Level } from '../src/engine/types.ts';
-import { ARRIVE_MS, PACES, Session, WIN_PAUSE_MS, type SessionEvent } from '../src/session/session.ts';
+import { ARRIVE_MS, LINK_MS, PACES, seenAt, Session, WIN_PAUSE_MS, type SessionEvent } from '../src/session/session.ts';
 import { board, handClock, sharedCells } from './support.ts';
 
 function start(level: Level, pace = PACES.little) {
@@ -55,6 +55,36 @@ describe('steering: tap to route', () => {
     into.session.steer(1);
     run(into);
     expect([into.vehicle(), into.count('moved')]).toEqual([25, 1]);
+  });
+
+  test.each(['steer', 'follow'] as const)('on the way through a link, another touch on it never sends the vehicle back (%s)', (way) => {
+    const level = board('SL.......', '.########', '.......L.', '########T');
+    const [near, far] = level.link!;
+    for (let ms = 0; ms < 2 * LINK_MS; ms += 20) {
+      const { session, run, events, count, view } = start(level);
+      session.steer(near);
+      run(ms);
+      const drawnAt = ms < LINK_MS ? near : far;
+      expect(seenAt(view()), `drawn at ${ms} ms`).toBe(drawnAt);
+      const before = view().reactions;
+      session[way](near);
+      expect(view().reactions, `an answer at ${ms} ms`).not.toEqual(before);
+      run(DRIVE_MS);
+      expect([seenAt(view()), count('moved'), count('emerged')], `touched at ${ms} ms`).toEqual([far, 1, 1]);
+      // Once it is out, the same touch is a new wish.
+      session[way](near);
+      run(DRIVE_MS);
+      expect([seenAt(view()), events.at(-1)], `back after ${ms} ms`).toEqual([near, { type: 'emerged', cell: near }]);
+    }
+  });
+
+  test('on the way through a link, a touch further on is still followed', () => {
+    const { session, run, vehicle } = start(board('SL.......', '.########', '.......L.', '########T'));
+    session.steer(1);
+    run(LINK_MS / 2);
+    session.steer(26);
+    run(DRIVE_MS);
+    expect(vehicle()).toBe(26);
   });
 
   test('a target: stops beside it, or asks for what it needs', () => {

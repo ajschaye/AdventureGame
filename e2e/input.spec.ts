@@ -150,6 +150,80 @@ test('swipes and drags from the vehicle', async ({ page, browserName }) => {
   });
 });
 
+test('a second touch on a tunnel on the way through', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can be given real touches');
+  // Each half of the ride is short, so the page's time moves only when the test says so.
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const heard = { notes: 0 };
+    Object.assign(window, { heard });
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      if (this.context instanceof AudioContext) heard.notes++;
+      start.call(this, when);
+    };
+  });
+  const level = getLevel('town', 'little', 4);
+  const game = createGame(level);
+  const roadTo = (cell: Cell) => roadBetween(game, level.start, cell);
+  const [near, far] = [...level.link!].sort((a, b) => roadTo(a).length - roadTo(b).length) as [Cell, Cell];
+  const touch = await fingers(page);
+  const finger = oneFinger(touch);
+  const notes = () => page.evaluate(() => (window as unknown as { heard: { notes: number } }).heard.notes);
+  const hint = page.locator('.hint');
+  const until = async (selector: string) => {
+    for (let i = 0; i < 300 && (await page.locator(selector).count()) === 0; i++) await page.clock.runFor(20);
+    await expect(page.locator(selector)).toHaveCount(1);
+  };
+  /** Starts the drive to the tunnel on a fresh board. */
+  const setOff = async () => {
+    await page.clock.resume();
+    await openLevel(page, 'town', 'little', 4);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
+    const entrance = await middleOf(cellOf(page, level, near));
+    await finger.down(entrance);
+    await finger.up();
+    return entrance;
+  };
+  const staysOut = async () => {
+    await page.clock.runFor(3000);
+    await expect(page.locator('.going-in, .going-out')).toHaveCount(0);
+    await expectVehicle(page, level, far);
+  };
+
+  await test.step('going in: it is a tap on the vehicle, with its horn and the hint', async () => {
+    const entrance = await setOff();
+    await until('.going-in');
+    await expect(hint).toHaveCount(0);
+    const before = await notes();
+    await finger.down(entrance);
+    await finger.up();
+    await expect(hint).not.toHaveCount(0);
+    expect(await notes()).toBeGreaterThan(before);
+    await staysOut();
+  });
+  await test.step('coming out: it stays out, and the same tap goes back once the ride is over', async () => {
+    const entrance = await setOff();
+    await until('.going-out');
+    await finger.down(entrance);
+    await finger.up();
+    await expect(hint).toHaveCount(0);
+    await staysOut();
+    await finger.down(entrance);
+    await finger.up();
+    await page.clock.runFor(3000);
+    await expectVehicle(page, level, near);
+  });
+  await test.step('a touch that begins just before it goes in', async () => {
+    const entrance = await setOff();
+    await until(`[data-testid="board"][data-vehicle="${name(level, roadTo(near).at(-2)!)}"]`);
+    await finger.down(entrance);
+    await until('.going-in');
+    await finger.up();
+    await staysOut();
+  });
+});
+
 test('a key held while the board turns is let go', async ({ page }) => {
   await page.setViewportSize(TABLET);
   const level = await openLevel(page, 'town', 'little', 2);
