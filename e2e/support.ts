@@ -17,7 +17,8 @@ export const test = base.extend<{ causesErrors: boolean; problems: string[] }>({
       const problems: string[] = [];
       page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
       page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
-      page.on('requestfailed', (r) => problems.push(`failed: ${r.url()}`));
+      // A page that reloads drops the requests it still had open, which is not a fault.
+      page.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && problems.push(`failed: ${r.url()}`));
       page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()}: ${r.url()}`));
       await use(problems);
       if (!causesErrors) expect(problems).toEqual([]);
