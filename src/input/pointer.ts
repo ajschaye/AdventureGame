@@ -2,9 +2,10 @@ import type { Cell, Dir } from '../engine/types.ts';
 
 export type PointerGame = {
   cellAt(x: number, y: number): Cell;
+  /** The vehicle's cell in the game, to tell whether it has moved. */
   vehicle(): Cell;
-  /** True when a press on this cell is on the vehicle or right beside it. */
-  nearVehicle(cell: Cell): boolean;
+  /** How many cells this one is from where the vehicle is drawn. */
+  vehicleDistance(cell: Cell): number;
   /** A tap or a press on a cell. */
   steer(cell: Cell): void;
   /** The finger moved on to another cell. */
@@ -71,14 +72,15 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     if (e.button !== 0 || press?.travelled) return;
     clearTimeout(timer);
     const cell = game.cellAt(e.clientX, e.clientY);
-    const onVehicle = cell === game.vehicle();
+    const away = game.vehicleDistance(cell);
+    const onVehicle = away === 0;
     const p: Press = {
       id: e.pointerId, x: e.clientX, y: e.clientY, cell, onVehicle, travelled: false, dragging: false,
       at: e.timeStamp, goal: onVehicle ? cell : null, now: { x: e.clientX, y: e.clientY }, from: null, moves: null,
     };
     press = p;
     element.setPointerCapture(e.pointerId);
-    if (game.nearVehicle(cell)) drag(p);
+    if (away <= 1) drag(p);
     else timer = window.setTimeout(() => press === p && drag(p), HOLD_MS);
   };
 

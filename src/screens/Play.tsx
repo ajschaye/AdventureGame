@@ -10,7 +10,7 @@ import { listenToPointer } from '../input/pointer.ts';
 import { planJourney } from '../journey.ts';
 import { getSave, lookOf, nextLook, updateSave, winsOf, withPresent, withWin } from '../save.ts';
 import { frameClock } from '../session/clock.ts';
-import { ARRIVE_MS, PACES, Session, type SessionEvent } from '../session/session.ts';
+import { ARRIVE_MS, PACES, seenAt, Session, type SessionEvent } from '../session/session.ts';
 import { THEMES } from '../themes/index.tsx';
 import { thingOf, type Thing } from '../themes/types.ts';
 import { Board, MomentSky } from '../view/Board.tsx';
@@ -89,11 +89,10 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       const box = stageRef.current!.getBoundingClientRect();
       return now ? cellAt(now.layout, x - box.left, y - box.top) : level.start;
     };
-    const vehicle = () => session.getView().game.vehicle;
     const stopPointer = listenToPointer(worldRef.current!, {
       cellAt: cell,
-      vehicle,
-      nearVehicle: (c) => distance(level, c, vehicle()) <= 1,
+      vehicle: () => session.getView().game.vehicle,
+      vehicleDistance: (c) => distance(level, c, seenAt(session.getView())),
       steer: (c) => session.steer(c),
       follow: (c) => session.follow(c),
       push: (c) => session.push(c),

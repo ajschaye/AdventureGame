@@ -60,6 +60,9 @@ export type View = {
   readonly moves: number;
 };
 
+/** Where the vehicle is drawn. The game puts it at the far end of a link as soon as it goes in at the near one. */
+export const seenAt = (view: View): Cell => view.passing?.cell ?? view.game.vehicle;
+
 export type SessionEvent =
   | GameEvent
   | { readonly type: 'settled'; readonly target: number } | { readonly type: 'winShown' }
@@ -180,6 +183,12 @@ export class Session {
   }
 
   private aim(cell: Cell): void {
+    // Already on its way through, so a second tap on the link is not a wish to go back.
+    if (this.view.passing && this.view.game.level.link?.includes(cell)) {
+      this.goal = null;
+      this.buffered = null;
+      return this.react(`link:${cell}`);
+    }
     if (cell !== this.goal) this.steps = 0;
     this.goal = cell;
     this.buffered = null;

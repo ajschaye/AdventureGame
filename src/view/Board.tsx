@@ -2,7 +2,7 @@ import { memo, type CSSProperties, type ReactNode } from 'react';
 import { step, xOf, yOf } from '../engine/grid.ts';
 import { left, obstruction, patrolCell, targetAt } from '../engine/rules.ts';
 import type { Cell, Dir, Level, Piece, State, Trail } from '../engine/types.ts';
-import type { View } from '../session/session.ts';
+import { seenAt, type View } from '../session/session.ts';
 import { Art, Star } from '../themes/common.tsx';
 import { thingOf, type Theme, type Thing } from '../themes/types.ts';
 import { dirToScreen, toScreen, type Layout } from './layout.ts';
@@ -187,7 +187,7 @@ function PatrolSprite({ game, index, layout, thing, reacting, night }: PatrolPro
 /** Night, with a pool of light that travels with the vehicle. */
 function Dark({ view, layout }: { view: View; layout: Layout }) {
   return (
-    <div className={view.passing ? 'sprite dark passing' : 'sprite dark'} style={{ ...place(layout, view.passing?.cell ?? view.game.vehicle, 'ground'), zIndex: DARK_Z }}>
+    <div className={view.passing ? 'sprite dark passing' : 'sprite dark'} style={{ ...place(layout, seenAt(view), 'ground'), zIndex: DARK_Z }}>
       <div className="dark-sheet" />
     </div>
   );
@@ -198,7 +198,7 @@ type VehicleSpriteProps = { view: View; theme: Theme; layout: Layout; look: numb
 function VehicleSprite({ view, theme, layout, look, driver, night }: VehicleSpriteProps) {
   const { game, nudge, facing, passing } = view;
   const screenFacing = dirToScreen(layout.turned, facing);
-  const cell = passing?.cell ?? game.vehicle;
+  const cell = seenAt(view);
   const { x, y } = toScreen(layout, cell);
   const bubble = y > 0 && screenFacing !== 'up' ? 'above' : x < layout.cols - 1 ? 'right' : 'left';
   const party = game.level.moment === 'party';
