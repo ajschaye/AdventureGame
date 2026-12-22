@@ -23,6 +23,8 @@ test.describe('on a phone', () => {
     await page.getByTestId('stop-1').tap();
 
     const first = getLevel('town', 'little', 1);
+    await expect(boardOf(page)).toBeVisible();
+    await expect(page.locator('[data-gate]'), 'a level without a gate says nothing of one').toHaveCount(0);
     const hand = page.locator('[data-hand]');
     const [x, y] = (await hand.getAttribute('data-hand'))!.split(',').map(Number) as [number, number];
     await tapCell(page, first, y * first.w + x);
@@ -195,6 +197,7 @@ test.describe('on a laptop', () => {
     const gate = level.gates.find((g) => g.button === level.gates.find((h) => stopped.glowing.includes(name(level, h.button)))?.button)!;
     expect(distance(level, stopped.vehicle, gate.cell), 'it stands at the gate').toBe(1);
     await expect(cellOf(page, level, gate.cell)).toHaveAttribute('data-gate-state', 'shut');
+    await expect(boardOf(page)).toHaveAttribute('data-gate', 'shut');
 
     const turned = (await boardOf(page).getAttribute('data-turned')) !== null;
     expect(turned).toBe(true);
@@ -216,6 +219,7 @@ test.describe('on a laptop', () => {
       }).toPass({ intervals: [30], timeout: 5000 });
     }
     expect(opened).toEqual([0, 1]);
+    await expect(boardOf(page)).toHaveAttribute('data-gate', 'open');
     await expect(page.getByTestId('win').locator('[data-sticker]')).toHaveAttribute('data-set', 'big');
   });
 });
