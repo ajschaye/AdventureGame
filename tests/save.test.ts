@@ -93,3 +93,25 @@ test.each(['town', 'sea'] as const)('save: each present in %s holds a look not y
   const worn = Array.from({ length: LOOKS }, () => lookOf((save = withOtherLook(save, world)), world));
   expect(new Set(worn).size, 'a tap goes round all of them').toBe(LOOKS);
 });
+
+test('save: a change starts from what another tab stored, and is kept when storage is full', async () => {
+  const storage = memory();
+  let full = false;
+  const setItem = (key: string, value: string) => {
+    if (full) throw new DOMException('full', 'QuotaExceededError');
+    storage.setItem(key, value);
+  };
+  vi.stubGlobal('localStorage', { ...storage, setItem } satisfies Omit<Storage, 'length'>);
+  // The shared copy is read once, when the module loads.
+  vi.resetModules();
+  const { getSave, updateSave } = await import('../src/save.ts');
+  updateSave((s) => ({ ...s, muted: true }));
+  writeSave(withWin(readSave(), 'town', 'little', 1));
+  updateSave((s) => withWin(s, 'sea', 'big', 2));
+  expect(readSave()).toEqual({ ...EMPTY_SAVE, muted: true, wins: { 'town/little': [1], 'sea/big': [2] } });
+
+  full = true;
+  updateSave((s) => withWin(s, 'sea', 'big', 3));
+  updateSave((s) => withWin(s, 'sea', 'big', 4));
+  expect(getSave().wins, 'this visit goes on without saving').toEqual({ 'town/little': [1], 'sea/big': [2, 3, 4] });
+});

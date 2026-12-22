@@ -8,6 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: ci,
   workers: 2,
+  // The game slows down with the frame rate, and a CI runner draws slowly.
+  timeout: 180_000,
+  expect: { timeout: 15_000 },
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [

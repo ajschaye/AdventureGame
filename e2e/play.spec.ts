@@ -32,7 +32,7 @@ test.describe('on a phone', () => {
     await tapToWin(page, first);
 
     // It waits for the child.
-    await expect(page.getByTestId('next')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('next')).toBeVisible();
     await page.waitForTimeout(2500);
     await expect(page.getByTestId('win')).toBeVisible();
 
@@ -62,6 +62,36 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('trail-big')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('the prize flies out of the last target helped', async ({ page }) => {
+    await page.addInitScript(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (this.matches('.prize')) {
+          const { x, y, width, height } = this.getBoundingClientRect();
+          const [, dx, dy] = /translate\((.+)px, (.+)px\)/.exec(String((frames as Keyframe[])[0]!['transform']))!.map(Number) as [number, number, number];
+          document.body.dataset['flight'] = JSON.stringify({ x: x + width / 2 + dx, y: y + height / 2 + dy });
+        }
+        return animate.call(this, frames, options);
+      };
+    });
+    const level = await openLevel(page, 'town', 'little', 6);
+    expect(level.targets).toHaveLength(2);
+    for (const [i, cell] of level.pickups.entries()) {
+      await tapCell(page, level, cell);
+      await expect(boardOf(page)).toHaveAttribute('data-power', String(i + 1));
+    }
+    // The last in the level's list goes first.
+    for (const target of [...level.targets].reverse()) {
+      await expect(boardOf(page)).toHaveAttribute('data-status', 'playing');
+      await tapCell(page, level, target.cell);
+      await expect(cellOf(page, level, target.cell)).toHaveAttribute('data-left', '0');
+    }
+    await expect(page.locator('body[data-flight]')).toHaveCount(1);
+    const from = JSON.parse((await page.locator('body').getAttribute('data-flight'))!);
+    const house = await middleOf(cellOf(page, level, level.targets[0]!.cell));
+    expect(Math.hypot(from.x - house.x, from.y - house.y)).toBeLessThan(10);
+  });
+
   test('leave mid-spray', async ({ page }) => {
     const level = await openLevel(page, 'town', 'little', 1);
     await tapCell(page, level, level.targets[0]!.cell);
@@ -84,7 +114,6 @@ test.describe('on a phone', () => {
     test.use({ storageState: saved({ wins: { 'town/little': [1, 2, 3, 4, 5, 6, 7, 8, 9] } }) });
 
     test('finale and present', async ({ page }) => {
-      test.setTimeout(120_000);
       await open(page, 'town/little');
       const present = page.getByTestId('stop-11');
       await expect(present).toHaveAttribute('data-state', 'asleep');
@@ -100,7 +129,7 @@ test.describe('on a phone', () => {
 
       await page.getByTestId('next').tap();
       await expect(page.getByTestId('parade')).toBeVisible();
-      await expect(page).toHaveURL(/surprise\/\d+$/, { timeout: 15_000 });
+      await expect(page).toHaveURL(/surprise\/\d+$/);
 
       const blocked = () => page.locator('[data-kind="blocked"]').evaluateAll((cells) => cells.map((c) => (c as HTMLElement).dataset['cell']));
       await expect(boardOf(page)).toBeVisible();
@@ -181,7 +210,6 @@ test.describe('on a laptop', () => {
   test.use({ viewport: LAPTOP });
 
   test('sea: two gates', async ({ page }) => {
-    test.setTimeout(90_000);
     const n = [7, 8, 9, 10].find((i) => {
       const l = getLevel('sea', 'big', i);
       return l.gates.length === 2 && l.lanes.length === 0;
@@ -192,7 +220,7 @@ test.describe('on a laptop', () => {
     const behind = level.targets.find((t) => roadBetween(start, level.start, t.cell).some((c) => gateCells.includes(c)))!;
     const { x, y } = await middleOf(cellOf(page, level, behind.cell));
     await page.mouse.click(x, y);
-    await expect(page.locator('[data-glow]')).toHaveCount(1, { timeout: 10_000 });
+    await expect(page.locator('[data-glow]')).toHaveCount(1);
     const stopped = await readGame(page, level);
     const gate = level.gates.find((g) => g.button === level.gates.find((h) => stopped.glowing.includes(name(level, h.button)))?.button)!;
     expect(distance(level, stopped.vehicle, gate.cell), 'it stands at the gate').toBe(1);
@@ -216,7 +244,7 @@ test.describe('on a laptop', () => {
         const now = await readGame(page, level);
         expect(now.status === 'playing' || now.won).toBe(true);
         expect([now.vehicle, now.given]).not.toEqual([game.vehicle, game.given]);
-      }).toPass({ intervals: [30], timeout: 5000 });
+      }).toPass({ intervals: [30], timeout: 15_000 });
     }
     expect(opened).toEqual([0, 1]);
     await expect(boardOf(page)).toHaveAttribute('data-gate', 'open');

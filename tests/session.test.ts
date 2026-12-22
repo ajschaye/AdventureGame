@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { landing, neighbours } from '../src/engine/grid.ts';
-import { getLevel } from '../src/engine/levels.ts';
-import { patrolCell, targetAt } from '../src/engine/rules.ts';
+import { getLevel, getSurprise, LEVELS, TRAILS, WORLDS } from '../src/engine/levels.ts';
+import { roadBetween } from '../src/engine/route.ts';
+import { createGame, patrolCell, targetAt } from '../src/engine/rules.ts';
 import type { Cell, Level } from '../src/engine/types.ts';
 import { ARRIVE_MS, PACES, Session, WIN_PAUSE_MS, type SessionEvent } from '../src/session/session.ts';
 import { board, handClock, sharedCells } from './support.ts';
@@ -75,6 +76,46 @@ describe('steering: tap to route', () => {
     expect(events).toContainEqual({ type: 'called', gate: 0, road: [3, 2, 1, 7] });
     run(DRIVE_MS);
     expect(count('bumped')).toBe(1);
+  });
+
+  test('the first gate shows a way to its button that is not through the second', () => {
+    const boards = [
+      ...WORLDS.flatMap((world) => Array.from({ length: LEVELS }, (_, i) => getLevel(world, 'big', i + 1))),
+      ...Array.from({ length: 100 }, (_, seed) => getSurprise('big', seed)),
+    ].filter((b) => b.gates.length === 2);
+    expect(boards.length).toBeGreaterThan(10);
+    for (const level of boards) {
+      const [first, second] = level.gates as [Level['gates'][0], Level['gates'][0]];
+      const road = roadBetween(createGame(level), first.cell, first.button);
+      expect(road.at(-1)).toBe(first.button);
+      expect(road).not.toContain(second.cell);
+    }
+  });
+
+  test('ground that no road reaches: a puff there, and a nudge toward it', () => {
+    const { session, run, events, count, vehicle, view } = start(board('S.##', '..##', 'T...'));
+    session.steer(3);
+    expect(events).toEqual([{ type: 'noRoad', cell: 3 }]);
+    expect(view().nudge?.dir).toBe('right');
+    run(1000);
+    expect([vehicle(), count('bumped'), view().nudge]).toEqual([0, 0, null]);
+    session.steer(1);
+    run(1000);
+    expect(vehicle()).toBe(1);
+  });
+
+  test('a tap on any cell of any shipped board has an answer', () => {
+    const silent: string[] = [];
+    for (const world of WORLDS) for (const trail of TRAILS) for (let n = 1; n <= LEVELS; n++) {
+      const level = getLevel(world, trail, n);
+      for (let cell = 0; cell < level.w * level.h; cell++) {
+        if (cell === level.start) continue;
+        const { session, events } = start(level);
+        session.steer(cell);
+        if (events.length === 0) silent.push(`${world} ${trail} ${n}, cell ${cell}`);
+      }
+    }
+    expect(silent).toEqual([]);
   });
 
   test('an obstacle does its trick, and the vehicle stays', () => {
@@ -244,6 +285,28 @@ describe('session: input and time', () => {
       expect(vehicle()).toBe(stopped);
       expect(stopped).toBeLessThan(6);
     }
+  });
+
+  test.each(['steer', 'follow'] as const)('a finger takes over from a key whose release never came (%s)', (way) => {
+    const { session, run, vehicle, count } = start(board('T..S'));
+    session.hold('right');
+    run(2000);
+    expect([vehicle(), count('bumped')]).toEqual([3, 1]);
+    session[way](1);
+    run(3000);
+    expect([vehicle(), count('moved'), count('bumped')]).toEqual([1, 2, 1]);
+  });
+
+  test('a touch that has bumped does not bump again the same way when it is let go', () => {
+    const { session, run, vehicle, count } = start(board('.S#', '...', 'T..'));
+    session.steer(2);
+    run(1000);
+    session.swipe('right', true);
+    run(1000);
+    expect([vehicle(), count('bumped')]).toEqual([1, 1]);
+    session.swipe('left', true);
+    run(1000);
+    expect([vehicle(), count('bumped')], 'another way is a new wish').toEqual([0, 1]);
   });
 
   test.each([['little', 7000], ['big', 14_000]] as const)('the hint comes on %s after %i ms', (trail, ms) => {

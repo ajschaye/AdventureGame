@@ -36,7 +36,6 @@ test.describe('with a full book', () => {
   });
 
   test('fits [W]', async ({ page }) => {
-    test.setTimeout(120_000);
     const everywhere = async (screen: string, more: (viewport: { width: number; height: number }) => Promise<void> = async () => {}) => {
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
@@ -122,6 +121,12 @@ test.describe('with three stickers', () => {
     const to = { x: box.x + box.width * 0.93, y: box.y + box.height * 0.3 };
     await touch({ 1: from });
     await glide((p) => touch({ 1: p }), from, to);
+    // The other hand touches the same sticker, moves and leaves. The first finger keeps it.
+    const held = await middleOf(sticker);
+    await touch({ 1: to, 2: held });
+    await touch({ 1: to, 2: { x: held.x - 60, y: held.y } });
+    await touch({ 1: to });
+    await expect(sticker, 'it is still in the hand').not.toHaveAttribute('data-place');
     await touch({});
     await expect(sticker).toHaveAttribute('data-place', /^0\.\d+,0\.\d+$/);
     const place = (await sticker.getAttribute('data-place'))!;
@@ -142,8 +147,23 @@ test.describe('with three stickers', () => {
   });
 });
 
+test.describe('in two tabs', () => {
+  test.use({ hasTouch: true });
+
+  test('both keep what the other saved', async ({ page, context }) => {
+    const other = await context.newPage();
+    await open(other, 'town/little');
+    await expect(other.getByTestId('stop-1')).toHaveAttribute('data-state', 'next');
+    await winLittleOne(page);
+    await expect(other.getByTestId('stop-1'), 'it shows without a reload').toHaveAttribute('data-state', 'done');
+    await other.getByTestId('sound').tap();
+    const kept = await other.evaluate(() => JSON.parse(localStorage.getItem('adventure-game:v1')!));
+    expect(kept).toMatchObject({ muted: true, wins: { 'town/little': [1] } });
+    await expect(page.getByTestId('win')).toBeVisible();
+  });
+});
+
 test('sound, mute and tab', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.addInitScript(() => {
     const heard = { contexts: [] as AudioContext[], ears: [] as AnalyserNode[], spoken: [] as string[] };
     Object.assign(window, { heard });
@@ -203,7 +223,7 @@ test('sound, mute and tab', async ({ page }) => {
   await expect(page.getByTestId('title')).toBeVisible();
   expect(await loudness()).toBe(0);
   await page.getByTestId('world-town').click();
-  await expect.poll(loudness, { timeout: 15_000 }).toBeGreaterThan(0.01);
+  await expect.poll(loudness).toBeGreaterThan(0.01);
   await page.getByTestId('stop-1').click();
   await expect(boardOf(page)).toBeVisible();
   expect(await spoken()).toEqual(['On the device']);

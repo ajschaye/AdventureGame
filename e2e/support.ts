@@ -68,7 +68,7 @@ export async function tapCell(page: Page, level: Level, cell: Cell): Promise<voi
 }
 
 export const expectVehicle = (page: Page, level: Level, cell: Cell) =>
-  expect(boardOf(page)).toHaveAttribute('data-vehicle', name(level, cell), { timeout: 10_000 });
+  expect(boardOf(page)).toHaveAttribute('data-vehicle', name(level, cell));
 
 /** The game as the page shows it. Walkers are left out, since the solver keeps off their lanes. */
 export async function readGame(page: Page, level: Level): Promise<State & { status: string; glowing: string[] }> {
@@ -131,14 +131,23 @@ export function roundTheCorner(level: Level): Cell {
   return cells.sort((a, b) => detour(b) - detour(a))[0]!;
 }
 
+/** `nudges` counts them, because a second one can follow the first without a gap. */
+type Seen = { vehicle: string; nudge: boolean; nudges: number; reacting: number };
+
 /** Notes, once a frame, each change in what the page shows, so that nothing short is missed. */
-export async function watch(page: Page): Promise<() => Promise<{ vehicle: string; nudge: boolean; reacting: number }[]>> {
+export async function watch(page: Page): Promise<() => Promise<Seen[]>> {
   const notes = await page.evaluateHandle(() => {
-    const list: { vehicle: string; nudge: boolean; reacting: number }[] = [];
+    const list: Seen[] = [];
+    let nudged: Element | null = null;
+    let nudges = 0;
     const look = () => {
       const board = document.querySelector<HTMLElement>('[data-testid="board"]');
       if (board) {
-        const now = { vehicle: board.dataset['vehicle']!, nudge: !!board.querySelector('[data-nudge]'), reacting: board.querySelectorAll('[data-reacting]').length };
+        // Each nudge draws the vehicle anew.
+        const nudge = board.querySelector('[data-nudge]');
+        if (nudge && nudge !== nudged) nudges++;
+        nudged = nudge;
+        const now = { vehicle: board.dataset['vehicle']!, nudge: !!nudge, nudges, reacting: board.querySelectorAll('[data-reacting]').length };
         if (JSON.stringify(now) !== JSON.stringify(list.at(-1))) list.push(now);
       }
       requestAnimationFrame(look);
@@ -159,6 +168,14 @@ export async function fingers(page: Page): Promise<(points: Readonly<Record<numb
     down = touchPoints.length;
     await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   };
+}
+
+/**
+ * A quick stroke. The game calls it a swipe only within 250 ms, so nothing here waits for an answer: on a slow machine
+ * the answers alone take longer than that.
+ */
+export async function flick(finger: { down(at: At): Promise<unknown>; move(at: At): Promise<unknown>; up(): Promise<unknown> }, from: At, to: At): Promise<void> {
+  await Promise.all([finger.down(from), finger.move(to), finger.up()]);
 }
 
 /** Moves one finger or the mouse along a straight line. */

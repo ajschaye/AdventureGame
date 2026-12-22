@@ -4,32 +4,32 @@ import { createRng } from '../src/engine/rng.ts';
 import { roadBetween } from '../src/engine/route.ts';
 import { createGame } from '../src/engine/rules.ts';
 import { solve } from '../src/engine/solve.ts';
-import type { Dir } from '../src/engine/types.ts';
-import { dirToScreen } from '../src/view/layout.ts';
+import type { Cell, Dir } from '../src/engine/types.ts';
+import { dirFromScreen, dirToScreen } from '../src/view/layout.ts';
 import {
-  boardOf, cellOf, expect, expectVehicle, fingers, glide, middleOf, name, openLevel, readGame, roundTheCorner, saved, TABLET, TABLET_TURNED, tapCell, test,
+  boardOf, cellOf, expect, expectVehicle, fingers, flick, glide, middleOf, name, openLevel, readGame, roundTheCorner, saved, TABLET, TABLET_TURNED, tapCell, test,
   watch, winLittleOne, type At,
 } from './support.ts';
 
 const AHEAD: Record<Dir, At> = { up: { x: 0, y: -1 }, right: { x: 1, y: 0 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 } };
+const ARROWS: Record<Dir, string> = { up: 'ArrowUp', right: 'ArrowRight', down: 'ArrowDown', left: 'ArrowLeft' };
+const ahead = (from: At, screen: Dir, length: number): At => ({ x: from.x + AHEAD[screen].x * length, y: from.y + AHEAD[screen].y * length });
 
 test.use({ viewport: TABLET_TURNED, hasTouch: true });
 
 test('inputs reach the vehicle [W]', async ({ page, browserName }) => {
-  test.setTimeout(90_000);
   const level = getLevel('town', 'little', 3);
   const corner = roundTheCorner(level);
   expect(roadBetween(createGame(level), level.start, corner).length - 1).toBeGreaterThan(distance(level, level.start, corner));
   const firstDir = solve(createGame(level))![0]!;
   const oneStep = step(level, level.start, firstDir)!;
-  const way = AHEAD[dirToScreen(true, firstDir)];
+  const way = dirToScreen(true, firstDir);
   const fresh = async () => {
     await openLevel(page, 'town', 'little', 3);
     await page.evaluate(() => window.addEventListener('pointercancel', () => (document.body.dataset['cancelled'] = ''), true));
     const vehicle = await middleOf(cellOf(page, level, level.start));
-    // A swipe starts away from the vehicle, or it would be a drag.
     const away = await middleOf(cellOf(page, level, level.w + 1));
-    return { vehicle, away, swiped: { x: away.x + way.x * 90, y: away.y + way.y * 90 }, corner: await middleOf(cellOf(page, level, corner)) };
+    return { vehicle, away, swiped: ahead(away, way, 90), corner: await middleOf(cellOf(page, level, corner)) };
   };
   const still = async () => {
     await expect(page.locator('body[data-cancelled]')).toHaveCount(0);
@@ -57,16 +57,16 @@ test('inputs reach the vehicle [W]', async ({ page, browserName }) => {
     await staysAt(corner);
   });
   await test.step('mouse swipe', async () => {
-    const at = await fresh();
-    await page.mouse.move(at.away.x, at.away.y);
-    await page.mouse.down();
-    await page.mouse.move(at.swiped.x, at.swiped.y);
-    await page.mouse.up();
+    // A short one that begins on the vehicle, where a press is also the start of a drag.
+    const { vehicle } = await fresh();
+    await page.mouse.move(vehicle.x, vehicle.y);
+    const mouse = { down: () => page.mouse.down(), move: ({ x, y }: At) => page.mouse.move(x, y), up: () => page.mouse.up() };
+    await flick(mouse, vehicle, ahead(vehicle, way, 30));
     await staysAt(oneStep);
   });
   await test.step('key', async () => {
     await fresh();
-    await page.keyboard.press({ up: 'ArrowUp', right: 'ArrowRight', down: 'ArrowDown', left: 'ArrowLeft' }[dirToScreen(true, firstDir)]);
+    await page.keyboard.press(ARROWS[way]);
     await staysAt(oneStep);
   });
   if (browserName === 'chromium') {
@@ -80,9 +80,7 @@ test('inputs reach the vehicle [W]', async ({ page, browserName }) => {
     });
     await test.step('touch swipe', async () => {
       const at = await fresh();
-      await touch({ 1: at.away });
-      await touch({ 1: at.swiped });
-      await touch({});
+      await flick(oneFinger(touch), at.away, at.swiped);
       await staysAt(oneStep);
     });
   }
@@ -99,6 +97,74 @@ test('inputs reach the vehicle [W]', async ({ page, browserName }) => {
     await expectVehicle(page, linked, past);
     expect((await seen()).map((s) => s.vehicle)).toContain(farEnd);
   });
+});
+
+const oneFinger = (touch: Awaited<ReturnType<typeof fingers>>) => ({
+  down: (at: At) => touch({ 1: at }),
+  move: (at: At) => touch({ 1: at }),
+  up: () => touch({}),
+});
+
+test('swipes and drags from the vehicle', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can be given real touches');
+  const level = getLevel('town', 'little', 3);
+  const touch = await fingers(page);
+  const finger = oneFinger(touch);
+  /** Does it on a fresh board, and returns where the vehicle ends and how often it bumped. */
+  const after = async (gesture: (vehicle: At) => Promise<void>) => {
+    await openLevel(page, 'town', 'little', 3);
+    const seen = await watch(page);
+    await gesture(await middleOf(cellOf(page, level, level.start)));
+    await expect.poll(async () => (await seen()).length, 'the touch has an answer').toBeGreaterThan(1);
+    await page.waitForTimeout(1000);
+    const { vehicle, nudges } = (await seen()).at(-1)!;
+    return { vehicle, nudges };
+  };
+  const stays = { vehicle: name(level, level.start), nudges: 1 };
+  const isOpen = (cell: Cell | null) => cell !== null && !level.blocked.includes(cell);
+  const ways = (['up', 'right', 'down', 'left'] as const).map((screen) => ({ screen, to: step(level, level.start, dirFromScreen(true, screen)) }));
+  expect(ways.filter((w) => isOpen(w.to)), 'one way is open; the others are bare ground, an obstacle and the edge').toHaveLength(1);
+
+  for (const { screen, to } of ways) {
+    await test.step(`a short flick ${screen}`, async () => {
+      expect(await after((from) => flick(finger, from, ahead(from, screen, 30)))).toEqual(isOpen(to) ? { vehicle: name(level, to!), nudges: 0 } : stays);
+    });
+  }
+  const wall = ways.find((w) => w.to !== null && !isOpen(w.to) && !level.pieces.some((p) => p.cells.includes(w.to!)))!;
+  await test.step('a drag held against a wall bumps once', async () => {
+    const drag = async (from: At) => {
+      const on = await middleOf(cellOf(page, level, wall.to!));
+      await touch({ 1: from });
+      await glide((p) => touch({ 1: p }), from, on);
+      await page.waitForTimeout(700);
+      await touch({});
+    };
+    expect(await after(drag)).toEqual(stays);
+  });
+  await test.step('a flick that begins on the wall beside it bumps once', async () => {
+    const beside = async () => {
+      const on = await middleOf(cellOf(page, level, wall.to!));
+      await flick(finger, on, ahead(on, wall.screen, 30));
+    };
+    expect(await after(beside)).toEqual(stays);
+  });
+});
+
+test('a key held while the board turns is let go', async ({ page }) => {
+  await page.setViewportSize(TABLET);
+  const level = await openLevel(page, 'town', 'little', 2);
+  await page.keyboard.down(ARROWS.left);
+  await expect(boardOf(page)).not.toHaveAttribute('data-vehicle', name(level, level.start));
+  await page.setViewportSize(TABLET_TURNED);
+  await expect(boardOf(page)).toHaveAttribute('data-turned', '');
+  await page.keyboard.up(ARROWS.left);
+  await page.waitForTimeout(1000);
+  const { vehicle } = await readGame(page, level);
+  // A key that is still held would take it back again, wherever it was when the key was let go.
+  await page.keyboard.press(ARROWS[dirToScreen(true, 'right')]);
+  await expectVehicle(page, level, vehicle + 1);
+  await page.waitForTimeout(1500);
+  await expectVehicle(page, level, vehicle + 1);
 });
 
 test('rotate mid-step', async ({ page }) => {
@@ -131,7 +197,6 @@ test('rotate mid-step', async ({ page }) => {
 
 test('palm and long press', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can hold several fingers down');
-  test.setTimeout(60_000);
   const level = getLevel('town', 'little', 3);
   const far = roundTheCorner(level);
   const road = roadBetween(createGame(level), level.start, far);
@@ -216,8 +281,7 @@ test.describe('with two looks', () => {
   test.use({ storageState: saved({ looks: { town: [1] } }) });
 
   test('double tap on the win screen', async ({ page }) => {
-    test.setTimeout(60_000);
-    await winLittleOne(page);
+      await winLittleOne(page);
     const next = page.getByTestId('next');
     const place = await middleOf(next);
     await page.getByTestId('replay').tap();
@@ -225,13 +289,12 @@ test.describe('with two looks', () => {
     await expectVehicle(page, level, level.start);
 
     const times = await page.evaluateHandle(() => {
+      // Noted as each change is made, and not at the next frame, which may be late.
       const at = { landed: 0, next: 0 };
-      const look = () => {
+      new MutationObserver(() => {
         if (!at.landed && document.querySelector('[data-landed]')) at.landed = performance.now();
         if (!at.next && document.querySelector('[data-testid="next"]')) at.next = performance.now();
-        else requestAnimationFrame(look);
-      };
-      look();
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
       return at;
     });
     await tapCell(page, level, level.targets[0]!.cell);
@@ -239,7 +302,7 @@ test.describe('with two looks', () => {
     // The child taps on where the arrow will be, until just before it is there.
     for (;;) {
       const { landed } = await times.jsonValue();
-      if (landed && (await page.evaluate(() => performance.now())) - landed > 1500) break;
+      if (landed && (await page.evaluate(() => performance.now())) - landed > 1300) break;
       await page.touchscreen.tap(place.x, place.y);
       await page.waitForTimeout(80);
     }
