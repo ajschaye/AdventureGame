@@ -42,8 +42,9 @@ function expectSound(level: Level, spec: Spec) {
 
 const specs = TRAILS.flatMap((trail) => SPECS[trail].map((spec, i) => ({ name: `${trail} ${i + 1}`, spec })));
 
-test.each(specs)('generate: any spec and seed gives a sound board ($name)', { timeout: 60_000 }, ({ spec }) => {
-  fc.assert(
+test.each(specs)('generate: any spec and seed gives a sound board ($name)', { timeout: 60_000 }, async ({ spec }) => {
+  // Not awaited, a failure would come after the test had passed.
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 0xffffffff }), (seed) => {
       const level = generate(spec, seed);
       expectSound(level, spec);

@@ -74,22 +74,25 @@ test.describe('on a phone', () => {
         return animate.call(this, frames, options);
       };
     });
-    const level = await openLevel(page, 'town', 'little', 6);
-    expect(level.targets).toHaveLength(2);
-    for (const [i, cell] of level.pickups.entries()) {
-      await tapCell(page, level, cell);
-      await expect(boardOf(page)).toHaveAttribute('data-power', String(i + 1));
+    for (const last of [0, 1] as const) {
+      const level = await openLevel(page, 'town', 'little', 6);
+      expect(level.targets).toHaveLength(2);
+      for (const [i, cell] of level.pickups.entries()) {
+        await tapCell(page, level, cell);
+        await expect(boardOf(page)).toHaveAttribute('data-power', String(i + 1));
+      }
+      for (const target of [level.targets[1 - last]!, level.targets[last]!]) {
+        await expect(boardOf(page)).toHaveAttribute('data-status', 'playing');
+        await tapCell(page, level, target.cell);
+        await expect(cellOf(page, level, target.cell)).toHaveAttribute('data-left', '0');
+      }
+      await expect(page.locator('body[data-flight]')).toHaveCount(1);
+      const from = JSON.parse((await page.locator('body').getAttribute('data-flight'))!);
+      const house = await middleOf(cellOf(page, level, level.targets[last]!.cell));
+      expect(Math.hypot(from.x - house.x, from.y - house.y), `number ${last + 1} in the level's list was last`).toBeLessThan(10);
+      // Only a new sticker flies.
+      await page.evaluate(() => localStorage.clear());
     }
-    // The last in the level's list goes first.
-    for (const target of [...level.targets].reverse()) {
-      await expect(boardOf(page)).toHaveAttribute('data-status', 'playing');
-      await tapCell(page, level, target.cell);
-      await expect(cellOf(page, level, target.cell)).toHaveAttribute('data-left', '0');
-    }
-    await expect(page.locator('body[data-flight]')).toHaveCount(1);
-    const from = JSON.parse((await page.locator('body').getAttribute('data-flight'))!);
-    const house = await middleOf(cellOf(page, level, level.targets[0]!.cell));
-    expect(Math.hypot(from.x - house.x, from.y - house.y)).toBeLessThan(10);
   });
 
   test('leave mid-spray', async ({ page }) => {

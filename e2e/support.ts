@@ -161,12 +161,17 @@ export async function watch(page: Page): Promise<() => Promise<Seen[]>> {
 /** Real touches in Chromium. Each call lists every finger that is down after it, or says that the system took them away. */
 export async function fingers(page: Page): Promise<(points: Readonly<Record<number, At>>, taken?: 'taken') => Promise<void>> {
   const cdp: CDPSession = await page.context().newCDPSession(page);
-  let down = 0;
+  let down: Readonly<Record<number, At>> = {};
   return async (points, taken) => {
-    const touchPoints = Object.entries(points).map(([id, { x, y }]) => ({ id: Number(id), x, y }));
-    const type = taken ? 'touchCancel' : touchPoints.length === 0 ? 'touchEnd' : touchPoints.length > down ? 'touchStart' : 'touchMove';
-    down = touchPoints.length;
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const listed = (all: Readonly<Record<number, At>>) => Object.entries(all).map(([id, { x, y }]) => ({ id: Number(id), x, y }));
+    const touchPoints = listed(points);
+    const lifted = listed(down).filter(({ id }) => !(id in points));
+    const more = touchPoints.length > Object.keys(down).length;
+    down = points;
+    if (taken || touchPoints.length === 0) return void (await cdp.send('Input.dispatchTouchEvent', { type: taken ? 'touchCancel' : 'touchEnd', touchPoints: [] }));
+    // While others stay down, a finger lifts only when the end of the touch names it.
+    if (lifted.length > 0) return void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: lifted }));
+    await cdp.send('Input.dispatchTouchEvent', { type: more ? 'touchStart' : 'touchMove', touchPoints });
   };
 }
 

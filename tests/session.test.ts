@@ -379,7 +379,8 @@ describe('session: input and time', () => {
   });
 
   test('playing with an obstacle is not a try', () => {
-    const { session, run, view } = start(board('So.T'));
+    // With a way round it, because a level that cannot be won never has a hint.
+    const { session, run, view } = start(board('So.T', '....'));
     for (let i = 0; i < 6; i++) {
       session.steer(1);
       run(400);

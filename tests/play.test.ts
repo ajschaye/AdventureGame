@@ -12,7 +12,7 @@ const shipped = WORLDS.flatMap((world) =>
   TRAILS.flatMap((trail) => Array.from({ length: LEVELS }, (_, i) => ({ name: `${world} ${trail} ${i + 1}`, trail, level: getLevel(world, trail, i + 1) }))),
 );
 
-test('play: never stuck', { timeout: 120_000 }, () => {
+test('play: never stuck', { timeout: 120_000 }, async () => {
   const crammed: Spec = { ...SPECS.big[8]!, blocks: 12, targets: 2, power: 2, gates: 2, patrols: 2, link: true };
   const boards: Level[] = [
     ...shipped.map((s) => s.level),
@@ -24,7 +24,8 @@ test('play: never stuck', { timeout: 120_000 }, () => {
 
   // `on` follows the solver, so that random play also gets deep into a level.
   const deed = fc.constantFrom('up', 'right', 'down', 'left', 'tick', 'on');
-  fc.assert(
+  // Not awaited, a failure would come after the test had passed.
+  await fc.assert(
     fc.property(fc.constantFrom(...boards), fc.array(deed, { minLength: 20, maxLength: 70 }), (level, deeds) => {
       let state = createGame(level);
       for (const d of deeds) {

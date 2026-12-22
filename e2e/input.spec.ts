@@ -314,6 +314,9 @@ test('palm and long press', async ({ page, browserName }) => {
     await touch({});
     await expectVehicle(page, level, far);
     expect(await page.evaluate(() => String(getSelection()))).toBe('');
+    // These touches never ask for a menu by themselves, and the other mouse button does.
+    const { x, y } = await at(level.start);
+    await page.mouse.click(x, y, { button: 'right' });
     await expect(page.locator('body[data-menu]')).toHaveCount(0);
   });
   await test.step('a touch the system takes away stops the vehicle', async () => {
@@ -336,15 +339,21 @@ test('mashing', async ({ page }) => {
   expect(level.pickups.length).toBeGreaterThan(0);
   const box = (await boardOf(page).boundingBox())!;
   const roll = createRng(6);
+  const seen = await watch(page);
   for (let i = 0; i < 60 && (await page.getByTestId('win').count()) === 0; i++) {
     await page.touchscreen.tap(box.x + roll() * box.width, box.y + roll() * box.height);
   }
   await expect.poll(async () => (await readGame(page, level)).status).not.toBe('arriving');
-  const game = await readGame(page, level);
+  let game = await readGame(page, level);
   if (game.won) {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('adventure-game:v1')!).wins)).toEqual({ 'town/little': [6] });
     return;
   }
+  // The taps come too fast for it to run into anything, so it does that now, and has to play on after it.
+  const nudges = (await seen()).at(-1)!.nudges;
+  await tapCell(page, level, level.blocked.find((c) => !level.pieces.some((p) => p.cells.includes(c)))!);
+  await expect.poll(async () => (await seen()).at(-1)!.nudges).toBeGreaterThan(nudges);
+  game = await readGame(page, level);
   expect(level.blocked).not.toContain(game.vehicle);
   await tapCell(page, level, game.vehicle === level.start ? level.pickups[0]! : level.start);
   await expect.poll(async () => (await readGame(page, level)).vehicle).not.toBe(game.vehicle);

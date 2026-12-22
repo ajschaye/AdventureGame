@@ -130,7 +130,9 @@ test.describe('with three stickers', () => {
     await touch({});
     await expect(sticker).toHaveAttribute('data-place', /^0\.\d+,0\.\d+$/);
     const place = (await sticker.getAttribute('data-place'))!;
-    expect(Math.abs(Number(place.split(',')[1]) - 0.3), 'it stays where it was let go').toBeLessThan(0.02);
+    const [x, y] = place.split(',').map(Number) as [number, number];
+    // The first finger let go at 0.93 across, and the edge of the page pulls it back to 0.9.
+    expect(Math.hypot(x - 0.9, y - 0.3), 'it stays where the first finger let it go').toBeLessThan(0.02);
 
     await page.reload();
     for (const viewport of [TABLET_TURNED, TABLET, PHONE]) {
