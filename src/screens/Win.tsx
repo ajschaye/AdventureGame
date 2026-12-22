@@ -67,8 +67,7 @@ export function Win({ theme, trail, prize, friend, from, onNext, onReplay }: Win
     };
   }, []);
 
-  const others = theme.friends.filter((f) => f !== friend);
-  const dancers = prize.kind === 'party' ? others.slice(0, 3) : others.slice(0, 1);
+  const dancer = theme.friends.find((f) => f !== friend)!;
   return (
     <div className="win" data-testid="win" data-prize={prize.kind} data-landed={landed ? '' : undefined}>
       <div className="win-card">
@@ -90,7 +89,7 @@ export function Win({ theme, trail, prize, friend, from, onNext, onReplay }: Win
               )}
             </div>
           </div>
-          {dancers.map((kind, i) => <Cheer key={kind} kind={kind} late={i % 2 === 0} />)}
+          <Cheer kind={dancer} late />
         </div>
         <div className="win-buttons">
           {ready && (

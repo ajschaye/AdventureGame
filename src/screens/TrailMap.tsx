@@ -238,7 +238,7 @@ function Rider({ theme, trail, look, map, from, to, onPress }: RiderProps) {
   const end = map.stops[to - 1]!;
   const start = from === null ? end : map.stops[from - 1]!;
   const [dx, dy] = [end.x - start.x, end.y - start.y];
-  const facing: Dir = Math.abs(dx) > Math.abs(dy) * 0.6 ? (dx < 0 ? 'left' : 'right') : 'up';
+  const facing: Dir = from === null ? 'right' : Math.abs(dx) > Math.abs(dy) * 0.6 ? (dx < 0 ? 'left' : 'right') : 'up';
 
   useLayoutEffect(() => {
     if (from === null || reducedMotion()) return;
