@@ -9,6 +9,10 @@ export type PointerGame = {
   steer(cell: Cell): void;
   /** The finger moved on to another cell. */
   follow(cell: Cell): void;
+  /** The finger stays on a cell it moved to. */
+  push(cell: Cell): void;
+  /** Goes up with each step and each bump. */
+  moves(): number;
   /** One step in a screen direction. */
   swipe(dir: Dir): void;
   tapVehicle(): void;
@@ -25,16 +29,25 @@ type Press = {
   readonly y: number;
   readonly cell: Cell;
   readonly onVehicle: boolean;
+  /** When it began, in the time of the events. */
+  readonly at: number;
   travelled: boolean;
   dragging: boolean;
   /** The last cell the drag steered to. */
   goal: Cell | null;
   now: { x: number; y: number };
+  /** The vehicle's cell when this press first steered it, or null while it has not. */
+  from: Cell | null;
+  /** The count of moves when the finger last moved on to another cell, or null while it has not. */
+  moves: number | null;
 };
 
 /**
  * Taps, swipes and drags from one pointer. A pointer that has hardly moved yields to a newer one, so a resting palm
  * never shuts the child out. A pointer that is dragging keeps control. Letting go never stops the vehicle.
+ *
+ * A press on or beside the vehicle drags at once. If it is let go soon, before the drag has done anything, it was a
+ * swipe. So each gesture gets one answer.
  */
 export function listenToPointer(element: HTMLElement, game: PointerGame): () => void {
   let press: Press | null = null;
@@ -46,8 +59,12 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     const cell = game.cellAt(p.now.x, p.now.y);
     if (cell === p.goal) return;
     p.goal = cell;
-    if (first) game.steer(cell);
-    else game.follow(cell);
+    p.from ??= game.vehicle();
+    if (first) return game.steer(cell);
+    p.moves = game.moves();
+    game.follow(cell);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => press === p && game.push(cell), HOLD_MS);
   };
 
   const down = (e: PointerEvent) => {
@@ -57,7 +74,7 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     const onVehicle = cell === game.vehicle();
     const p: Press = {
       id: e.pointerId, x: e.clientX, y: e.clientY, cell, onVehicle, travelled: false, dragging: false,
-      goal: onVehicle ? cell : null, now: { x: e.clientX, y: e.clientY },
+      at: e.timeStamp, goal: onVehicle ? cell : null, now: { x: e.clientX, y: e.clientY }, from: null, moves: null,
     };
     press = p;
     element.setPointerCapture(e.pointerId);
@@ -78,8 +95,16 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     const p = press;
     forget();
     if (!p.travelled && p.onVehicle) return game.tapVehicle();
-    if (p.dragging) return;
-    if (!p.travelled) return game.steer(p.cell);
+    if (!p.travelled) return p.dragging ? undefined : game.steer(p.cell);
+    if (p.dragging) {
+      const drove = p.from !== null && game.vehicle() !== p.from;
+      if (drove || (p.moves !== null && game.moves() !== p.moves)) return;
+      if (e.timeStamp - p.at > HOLD_MS) {
+        if (p.moves !== null) game.push(p.goal!);
+        else if (p.onVehicle) game.tapVehicle();
+        return;
+      }
+    }
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     if (Math.abs(dx) > Math.abs(dy)) game.swipe(dx > 0 ? 'right' : 'left');

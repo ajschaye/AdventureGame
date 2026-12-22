@@ -94,7 +94,9 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       nearVehicle: (c) => distance(level, c, vehicle()) <= 1,
       steer: (c) => session.steer(c),
       follow: (c) => session.follow(c),
-      swipe: (dir) => session.press(dirFromScreen(turned(), dir)),
+      push: (c) => session.push(c),
+      moves: () => session.getView().moves,
+      swipe: (dir) => session.swipe(dirFromScreen(turned(), dir)),
       stop: () => session.clearInput(),
       tapVehicle: () => {
         play(theme.sounds.horn);
@@ -102,8 +104,11 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       },
     });
     const stopKeys = listenToKeys({
-      hold: (dir) => session.hold(dirFromScreen(turned(), dir)),
-      release: (dir) => session.release(dirFromScreen(turned(), dir)),
+      hold: (dir) => {
+        const held = dirFromScreen(turned(), dir);
+        session.hold(held);
+        return () => session.release(held);
+      },
     });
     return () => {
       stopPointer();
@@ -159,6 +164,8 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
         return play('call', { delay: 0.25 });
       case 'emerged':
         return play('whoosh');
+      case 'noRoad':
+        return play('edge');
       case 'needsPower':
         return play('need');
       case 'pickedUp':
@@ -189,7 +196,8 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
         const { x, y } = centre(event.from, 0.76);
         return air[theme.particles.trail](x, y, size);
       }
-      case 'emerged': {
+      case 'emerged':
+      case 'noRoad': {
         const { x, y } = centre(event.cell);
         return theme.particles.bump === 'splash' ? air.splash(x, y, size) : air.puff(x, y, size);
       }

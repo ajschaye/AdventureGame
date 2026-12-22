@@ -1,3 +1,4 @@
+import { DIRS, step, xOf, yOf } from '../engine/grid.ts';
 import { roadBetween, wayTo } from '../engine/route.ts';
 import { createGame, left, move, obstruction, shoo, tick } from '../engine/rules.ts';
 import { hintCells } from '../engine/solve.ts';
@@ -66,6 +67,8 @@ export type SessionEvent =
   | { readonly type: 'played'; readonly into: Obstruction }
   /** A shut gate shows the way to its button. */
   | { readonly type: 'called'; readonly gate: number; readonly road: readonly Cell[] }
+  /** No road leads to this cell. */
+  | { readonly type: 'noRoad'; readonly cell: Cell }
   /** Out at the far end of a link. */
   | { readonly type: 'emerged'; readonly cell: Cell };
 
@@ -84,6 +87,8 @@ export class Session {
   private paused = false;
   private busy = false;
   private goal: Cell | null = null;
+  /** What the finger is held against. The vehicle tries it once, after it has gone as far as it can. */
+  private against: Cell | null = null;
   /** Steps taken toward the goal. A walker that keeps changing the way must not send the vehicle back and forth. */
   private steps = 0;
   /** Tries in a row that got nowhere. */
@@ -143,6 +148,8 @@ export class Session {
   /** A tap or a press: drive there, or play with what stands there. */
   steer(cell: Cell): void {
     if (!this.accepts()) return;
+    this.held = [];
+    this.against = null;
     const { game } = this.view;
     const into = cell === game.vehicle ? null : obstruction(game, cell);
     if (into && (into.kind === 'piece' || into.kind === 'patrol' || (into.kind === 'target' && left(game, into.index) === 0))) {
@@ -156,9 +163,20 @@ export class Session {
   /** A finger that moves on: follow it, and pass over anything that is only to play with. */
   follow(cell: Cell): void {
     if (!this.accepts()) return;
+    this.held = [];
+    this.against = null;
     const into = obstruction(this.view.game, cell);
     if (into && into.kind !== 'gate' && into.kind !== 'target') return;
     this.aim(cell);
+  }
+
+  /** A finger that stays on something `follow` passes over: go up to it, and bump into it once. */
+  push(cell: Cell): void {
+    if (!this.accepts()) return;
+    const into = obstruction(this.view.game, cell);
+    if (!into || into.kind === 'gate' || into.kind === 'target') return;
+    this.against = cell;
+    this.next();
   }
 
   private aim(cell: Cell): void {
@@ -168,10 +186,17 @@ export class Session {
     this.next();
   }
 
+  /** One step by finger. A finger takes over from any key, because a key can be let go without the page hearing. */
+  swipe(dir: Dir): void {
+    this.held = [];
+    this.press(dir);
+  }
+
   /** One step. During a step it waits its turn. */
   press(dir: Dir): void {
     if (!this.accepts()) return;
     this.goal = null;
+    this.against = null;
     this.buffered = dir;
     this.next();
   }
@@ -190,6 +215,7 @@ export class Session {
   /** Forget every key and goal, because the page can no longer tell when they end. */
   clearInput(): void {
     this.goal = null;
+    this.against = null;
     this.buffered = null;
     this.held = [];
   }
@@ -265,13 +291,42 @@ export class Session {
       if (this.now >= this.repeatAt) return this.act(key);
       return this.after(this.repeatAt - this.now, 'repeat', this.next);
     }
-    if (this.goal === null) return;
+    if (this.goal === null) {
+      if (this.against !== null) this.pushOn(this.against);
+      return;
+    }
     const { game } = this.view;
     const patience = game.level.w * game.level.h;
     const dir = this.goal === game.vehicle ? null : wayTo(game, this.goal, this.steps++ > patience);
-    if (dir) this.act(dir);
-    else this.goal = null;
+    if (dir) return this.act(dir);
+    const { goal } = this;
+    this.goal = null;
+    if (goal !== game.vehicle) this.noRoad(goal);
   };
+
+  private pushOn(cell: Cell): void {
+    const { level, vehicle } = this.view.game;
+    this.against = null;
+    const dir = DIRS.find((d) => step(level, vehicle, d) === cell);
+    if (dir) this.act(dir);
+    else this.steer(cell);
+  }
+
+  /** Ground that no road reaches: the vehicle leans that way, so the touch still has an answer. */
+  private noRoad(cell: Cell): void {
+    const { level, vehicle } = this.view.game;
+    const [dx, dy] = [xOf(level, cell) - xOf(level, vehicle), yOf(level, cell) - yOf(level, vehicle)];
+    const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    this.set({ facing: dir });
+    this.nudge(dir);
+    this.emit({ type: 'noRoad', cell });
+    this.rest(BUMP_MS);
+  }
+
+  private nudge(dir: Dir): void {
+    this.set({ flowing: false, nudge: { dir, id: ++this.ids } });
+    this.after(BUMP_MS, 'nudge', () => this.set({ nudge: null }));
+  }
 
   private act(dir: Dir): void {
     const { state, events } = move(this.view.game, dir);
@@ -289,6 +344,7 @@ export class Session {
     } else if (first.type === 'arrived') {
       this.touch();
       this.goal = null;
+      this.against = null;
       this.repeatAt = Infinity;
       this.arrive(first.target, seen);
     } else if (first.type === 'bumped' || first.type === 'needsPower') {
@@ -306,8 +362,8 @@ export class Session {
     if (into.kind !== 'patrol') this.goal = null;
     this.repeatAt = Infinity;
     this.react(reactionKey(into));
-    this.set({ ...seen, flowing: false, nudge: { dir, id: ++this.ids }, bubble: event.type === 'needsPower' });
-    this.after(BUMP_MS, 'nudge', () => this.set({ nudge: null }));
+    this.set({ ...seen, bubble: event.type === 'needsPower' });
+    this.nudge(dir);
     this.after(BUBBLE_MS, 'bubble', () => this.set({ bubble: false }));
     if (into.kind === 'gate') this.call(into.index);
     if (blocked && this.tries >= TRIES_BEFORE_HELP) this.showHint();
