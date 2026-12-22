@@ -40,7 +40,7 @@ export function SoundButton() {
       label={muted ? 'Turn sound on' : 'Turn sound off'}
       quiet
       onPress={() => {
-        updateSave((s) => ({ ...s, muted: !s.muted }));
+        updateSave((s) => ({ ...s, muted: !muted }));
         play('pop');
       }}
     >

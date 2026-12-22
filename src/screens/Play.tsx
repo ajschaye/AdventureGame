@@ -51,6 +51,8 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particles = useRef<Particles | null>(null);
+  /** The target of the latest delivery. The prize flies out of it. */
+  const helped = useRef(0);
   const stage = useStage(worldRef, stageRef, level);
   const latest = useRef(stage);
   latest.current = stage;
@@ -120,6 +122,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   useEffect(
     () =>
       session.on((event) => {
+        if (event.type === 'arrived') helped.current = event.target;
         // Saved as soon as it is won, so leaving during the last spray keeps the sticker.
         if (event.type === 'won') win();
         const thing = touchedThing(event, level);
@@ -131,14 +134,16 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   );
 
   function win() {
-    const save = getSave();
-    if (number !== null) {
-      setPrize({ kind: 'sticker', n: number, fresh: !winsOf(save, world, trail).includes(number) });
-      return updateSave((s) => withWin(s, world, trail, number));
-    }
-    const found = nextLook(save, world);
-    setPrize(found === null ? { kind: 'party', look } : { kind: 'look', look: found });
-    updateSave((s) => withPresent(s, world));
+    // The prize is chosen from the same save that it goes into.
+    updateSave((save) => {
+      if (number !== null) {
+        setPrize({ kind: 'sticker', n: number, fresh: !winsOf(save, world, trail).includes(number) });
+        return withWin(save, world, trail, number);
+      }
+      const found = nextLook(save, world);
+      setPrize(found === null ? { kind: 'party', look } : { kind: 'look', look: found });
+      return withPresent(save, world);
+    });
   }
 
   function touchedThing(event: SessionEvent, { pieces }: Level): Thing | null {
@@ -246,11 +251,11 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     travel({ screen: 'trail', world, trail }, 'out', button);
   }
 
-  const lastTarget = (): Point => {
+  const prizeFrom = (): Point => {
     const now = latest.current;
     const box = worldRef.current?.getBoundingClientRect();
     if (!now || !box) return { x: 0, y: 0 };
-    const { x, y } = middle(now, level.targets.at(-1)!.cells);
+    const { x, y } = middle(now, level.targets[helped.current]!.cells);
     return { x: box.x + x, y: box.y + y };
   };
 
@@ -296,7 +301,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
           trail={trail}
           prize={prize}
           friend={theme.friends[(number ?? level.start) % theme.friends.length]!}
-          from={lastTarget()}
+          from={prizeFrom()}
           onNext={onNext}
           onReplay={onReplay}
         />

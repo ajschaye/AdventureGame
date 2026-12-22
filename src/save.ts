@@ -88,11 +88,13 @@ export function readSave(): Save {
   }
 }
 
-export function writeSave(save: Save): void {
+/** Says whether it worked. In private browsing or on a full disk the game carries on without saving. */
+export function writeSave(save: Save): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
+    return true;
   } catch {
-    // Private browsing or a full disk: the game carries on without saving.
+    return false;
   }
 }
 
@@ -137,20 +139,39 @@ export function withSticker(save: Save, key: TrailKey, n: number, spot: Spot | n
   return { ...save, placed: { ...save.placed, [key]: spot ? { ...others, [n]: onPage(spot) } : others } };
 }
 
-// The one copy the app reads and writes.
+// The copy this tab shows. Another tab may have saved since, so each change starts from what is stored.
 
 let current = readSave();
+/** False while the last write failed, because this copy then holds more than the stored one. */
+let stored = true;
 const viewers = new Set<() => void>();
+
+/** The newest save, from whichever tab. */
+function latest(): Save {
+  try {
+    return stored && localStorage.getItem(KEY) !== null ? readSave() : current;
+  } catch {
+    return current;
+  }
+}
+
+function show(save: Save): void {
+  if (save === current) return;
+  current = save;
+  for (const viewer of viewers) viewer();
+}
 
 export const getSave = (): Save => current;
 
 export function updateSave(change: (save: Save) => Save): void {
-  const next = change(current);
-  if (next === current) return;
-  current = next;
-  writeSave(next);
-  for (const viewer of viewers) viewer();
+  const before = latest();
+  const next = change(before);
+  if (next !== before) stored = writeSave(next);
+  show(next);
 }
+
+// Only other tabs' writes arrive here.
+if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === KEY && show(latest()));
 
 export function onSaveChange(viewer: () => void): () => void {
   viewers.add(viewer);
