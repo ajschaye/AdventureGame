@@ -1,6 +1,9 @@
-import { DIRS, step } from './grid.ts';
-import { move } from './rules.ts';
+import { DIRS, landing, step } from './grid.ts';
+import { move, targetAt } from './rules.ts';
 import type { Cell, Dir, State } from './types.ts';
+
+/** More than any target needs, so the deliveries to every target fit in one number. */
+const DIGIT = 4;
 
 /**
  * The shortest list of moves that wins from here, or null if there is none. It never drives onto a lane cell,
@@ -11,18 +14,18 @@ export function solve(state: State): Dir[] | null {
   const { level } = state;
   const blocked = new Set(level.blocked);
   const lanes = new Set(level.lanes.flat());
-  const allDone = (1 << level.targets.length) - 1;
-  const bits = (cells: readonly Cell[], all: readonly Cell[]) =>
-    all.reduce((mask, c, i) => (cells.includes(c) ? mask | (1 << i) : mask), 0);
+  const asBits = (flags: readonly boolean[]) => flags.reduce((mask, on, i) => (on ? mask | (1 << i) : mask), 0);
+  const worth = level.targets.map((_, i) => DIGIT ** i);
+  const allGiven = level.targets.reduce((sum, t, i) => sum + t.needs * worth[i]!, 0);
 
-  type Node = { cell: Cell; left: number; done: number; power: number; open: boolean; dir: Dir | null; from: Node | null };
-  const key = (n: Node) => `${n.cell},${n.left},${n.done},${n.open}`;
+  type Node = { cell: Cell; left: number; given: number; power: number; open: number; dir: Dir | null; from: Node | null };
+  const key = (n: Node) => `${n.cell},${n.left},${n.given},${n.open}`;
   const first: Node = {
     cell: state.vehicle,
-    left: bits(state.pickups, level.pickups),
-    done: bits(state.done, level.targets),
+    left: asBits(level.pickups.map((c) => state.pickups.includes(c))),
+    given: state.given.reduce((sum, n, i) => sum + n * worth[i]!, 0),
     power: state.power,
-    open: state.gateOpen,
+    open: asBits(state.open),
     dir: null,
     from: null,
   };
@@ -30,23 +33,27 @@ export function solve(state: State): Dir[] | null {
   const queue = [first];
   for (const node of queue) {
     for (const dir of DIRS) {
-      const to = step(level, node.cell, dir);
-      if (to === null || blocked.has(to) || lanes.has(to) || (to === level.gate && !node.open)) continue;
+      const into = step(level, node.cell, dir);
+      if (into === null || blocked.has(into) || lanes.has(into)) continue;
+      const gate = level.gates.findIndex((g) => g.cell === into);
+      if (gate >= 0 && !(node.open & (1 << gate))) continue;
       const next: Node = { ...node, dir, from: node };
-      const target = level.targets.indexOf(to);
+      const target = targetAt(level, into);
       if (target >= 0) {
-        if (node.done & (1 << target) || node.power === 0) continue;
-        next.done |= 1 << target;
+        const given = Math.floor(node.given / worth[target]!) % DIGIT;
+        if (given === level.targets[target]!.needs || node.power === 0) continue;
+        next.given += worth[target]!;
         next.power--;
-        if (next.done === allDone) return path(next);
+        if (next.given === allGiven) return path(next);
       } else {
-        next.cell = to;
-        const pickup = level.pickups.indexOf(to);
+        next.cell = landing(level, into);
+        const pickup = level.pickups.indexOf(next.cell);
         if (pickup >= 0 && next.left & (1 << pickup)) {
           next.left &= ~(1 << pickup);
           next.power++;
         }
-        if (to === level.button) next.open = true;
+        const pressed = level.gates.findIndex((g) => g.button === next.cell);
+        if (pressed >= 0) next.open |= 1 << pressed;
       }
       const k = key(next);
       if (seen.has(k)) continue;
@@ -63,19 +70,20 @@ export function solve(state: State): Dir[] | null {
   }
 }
 
-/** The cells on the way to the next useful thing: a pickup, the button or a target. */
-export function hintCells(state: State, max: number): Cell[] {
+/** The cells on the way to the next useful thing: a pickup, a button or a target. */
+export function hintCells(state: State, max = Infinity): Cell[] {
   const out: Cell[] = [];
   let now = state;
   for (const dir of solve(state) ?? []) {
-    if (out.length === max) break;
+    if (out.length >= max) break;
     const { state: next, events } = move(now, dir);
     const event = events[0];
-    if (event?.type === 'arrived') out.push(event.target);
+    if (event?.type === 'arrived') out.push(step(state.level, now.vehicle, dir)!);
     if (event?.type !== 'moved') break;
+    if (event.via !== null) out.push(event.via);
     out.push(event.to);
     if (events.length > 1) break;
     now = next;
   }
-  return out;
+  return out.slice(0, max);
 }

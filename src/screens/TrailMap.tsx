@@ -1,84 +1,310 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { go, newSurprise } from '../address.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { newSurprise, type Address } from '../address.ts';
 import { play } from '../audio/audio.ts';
 import { LEVELS } from '../engine/levels.ts';
-import type { Trail, World } from '../engine/types.ts';
-import { useSave, winsOf } from '../save.ts';
-import { Art, fill, Star } from '../themes/common.tsx';
+import type { Dir, Trail, World } from '../engine/types.ts';
+import { takeJourney } from '../journey.ts';
+import { lookOf, updateSave, useSave, winsOf, withOtherLook } from '../save.ts';
+import { Art, fill } from '../themes/common.tsx';
+import { Animal, Friend, type HatName } from '../themes/friends.tsx';
 import { THEMES } from '../themes/index.tsx';
+import type { Theme } from '../themes/types.ts';
 import { RoundButton, SoundButton } from '../view/controls.tsx';
 import { HomeIcon } from '../view/Icons.tsx';
+import { Particles, reducedMotion } from '../view/particles.ts';
+import { travel, type Point } from '../view/travel.ts';
 import { StickerBadge } from './StickerBadge.tsx';
-import { Animal } from './Title.tsx';
+import { GiftBox } from './Win.tsx';
 
-type Point = readonly [number, number];
-
-/** Where the ten stops and the surprise stand, as a percentage of the map. CSS picks the set that fits the screen. */
-const TALL: readonly Point[] = [[17, 89], [48, 85], [80, 88], [83, 66], [51, 63], [18, 66], [18, 43], [50, 40], [82, 43], [70, 18], [31, 17]];
-const WIDE: readonly Point[] = [[9, 72], [25, 78], [41, 71], [57, 78], [73, 71], [90, 74], [88, 31], [71, 25], [53, 32], [35, 25], [14, 29]];
-
-const DECOR_TALL: readonly Point[] = [[33, 76], [50, 52], [80, 30], [16, 30]];
-const DECOR_WIDE: readonly Point[] = [[17, 53], [49, 54], [66, 51], [33, 52]];
+/** Where the ten stops and the present stand, as percentages of the map: upright, and on its side. */
+const TALL: readonly (readonly [number, number])[] = [[17, 90], [49, 86], [81, 89], [83, 67], [51, 64], [18, 67], [18, 44], [50, 41], [82, 44], [72, 21], [30, 19]];
+const WIDE: readonly (readonly [number, number])[] = [[9, 78], [25, 84], [41, 77], [57, 84], [73, 77], [90, 80], [88, 43], [71, 39], [53, 45], [35, 39], [14, 43]];
 
 const SURPRISE = LEVELS + 1;
 
-function curve(points: readonly Point[]): string {
-  let d = `M${points[0]![0]} ${points[0]![1]}`;
-  for (let i = 1; i < points.length; i++) {
-    const [a, b, c, e] = [points[Math.max(0, i - 2)]!, points[i - 1]!, points[i]!, points[Math.min(points.length - 1, i + 1)]!];
-    d += `C${b[0] + (c[0] - a[0]) / 5} ${b[1] + (c[1] - a[1]) / 5} ${c[0] - (e[0] - b[0]) / 5} ${c[1] - (e[1] - b[1]) / 5} ${c[0]} ${c[1]}`;
+// After Next, in milliseconds: the vehicle sets off, drives, and the next level opens.
+const SET_OFF_MS = 350;
+const DRIVE_MS = 1050;
+const ARRIVED_MS = 150;
+const PARADE_MS = 4300;
+const BURST_MS = 1500;
+
+type Map = {
+  readonly width: number;
+  readonly height: number;
+  readonly sky: number;
+  readonly stop: number;
+  readonly stops: readonly Point[];
+  /** The road as points, `STEPS` for each stretch from one stop to the next. */
+  readonly road: readonly Point[];
+};
+
+const STEPS = 14;
+
+/** Lays the trail out in CSS pixels, below the buttons in portrait and beside them in landscape. */
+function layOut(width: number, height: number, left: number, top: number): Map {
+  const stop = Math.min(116, Math.max(64, Math.min(width, height) * 0.135));
+  const wide = width > height;
+  const stops = (wide ? WIDE : TALL).map(([x, y]) => ({ x: left + (x / 100) * (width - left), y: top + (y / 100) * (height - top) }));
+  const road: Point[] = [stops[0]!];
+  for (let i = 1; i < stops.length; i++) {
+    const [a, b, c, d] = [stops[Math.max(0, i - 2)]!, stops[i - 1]!, stops[i]!, stops[Math.min(stops.length - 1, i + 1)]!];
+    for (let s = 1; s <= STEPS; s++) {
+      const t = s / STEPS;
+      const at = (k: 'x' | 'y') =>
+        0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+      road.push({ x: at('x'), y: at('y') });
+    }
   }
-  return d;
+  return { width, height, sky: Math.max(54, Math.min(130, height * 0.13)), stop, stops, road };
 }
 
-const spot = (tall: Point, wide: Point) => ({ '--tx': `${tall[0]}%`, '--ty': `${tall[1]}%`, '--wx': `${wide[0]}%`, '--wy': `${wide[1]}%` }) as CSSProperties;
+const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+type Decor = Point & { readonly index: number; readonly size: number };
+
+/** Fills the land beside the trail, and keeps clear of the road, the stops and the homes. */
+function plant({ width, height, sky, stop, stops, road }: Map, kinds: Theme['roadside'], homes: readonly Point[]): Decor[] {
+  const placed: Decor[] = [];
+  const gap = stop * 0.42;
+  let n = 0;
+  for (let y = sky + stop * 0.5; y < height + stop * 0.3; y += gap) {
+    for (let x = 0; x < width + stop * 0.4; x += gap) {
+      n++;
+      const roll = Math.abs(Math.sin(n * 127.1 + 311.7)) * 1000;
+      const spot = { x: x + ((roll * 7) % 1 - 0.5) * gap * 0.7, y: y + ((roll * 13) % 1 - 0.5) * gap * 0.6 };
+      const fits = (size: number) =>
+        road.every((p) => far(p, spot) > size * 0.36 + stop * 0.32) &&
+        stops.every((p) => far(p, spot) > size * 0.4 + stop * 0.52) &&
+        homes.every((p) => far(p, spot) > size * 0.38 + stop * 0.36) &&
+        placed.every((p) => far(p, spot) > (p.size + size) * 0.41);
+      // Where the next kind is too big, the first smaller one that fits goes in.
+      for (let i = 0; i < kinds.length; i++) {
+        const index = (placed.length + i) % kinds.length;
+        const size = kinds[index]!.size * stop * 0.92;
+        if (!fits(size)) continue;
+        placed.push({ ...spot, index, size });
+        break;
+      }
+    }
+  }
+  return placed.sort((a, b) => a.y - b.y);
+}
+
+const box = ({ x, y }: Point, size: number): CSSProperties => ({ left: x - size / 2, top: y - size / 2, width: size, height: size });
+
+type Phase = 'still' | 'driving' | 'parade' | 'bursting';
 
 export function TrailMap({ world, trail }: { world: World; trail: Trail }) {
   const theme = THEMES[world];
-  const wins = winsOf(useSave(), world, trail);
-  // The next stop is the first one not yet won. After the last, it is the surprise.
+  const save = useSave();
+  const wins = winsOf(save, world, trail);
+  const look = lookOf(save, world);
+  const screen = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [map, setMap] = useState<Map | null>(null);
+  const [journey] = useState(() => takeJourney(world, trail));
+  const [phase, setPhase] = useState<Phase>(journey ? 'driving' : 'still');
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const { clientWidth, clientHeight } = screen.current!;
+      const wide = clientWidth > clientHeight;
+      const safe = getComputedStyle(screen.current!);
+      setMap(layOut(clientWidth, clientHeight, wide ? 76 + (parseFloat(safe.paddingLeft) || 0) : 0, wide ? 0 : 68 + (parseFloat(safe.paddingTop) || 0)));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  // The next stop is the first one not yet won. After the last, it is the present.
   const next = Array.from({ length: LEVELS }, (_, i) => i + 1).find((n) => !wins.includes(n)) ?? SURPRISE;
-  const open = wins.includes(LEVELS);
+  const parkedAt = journey ? journey.from + 1 : next;
+
+  const enter = (n: number) => {
+    const address: Address = n === SURPRISE ? newSurprise(world, trail) : { screen: 'play', world, trail, level: n };
+    travel(address, 'in', map?.stops[n - 1]);
+  };
+  const enterLatest = useRef(enter);
+  useLayoutEffect(() => void (enterLatest.current = enter));
+
+  // After Next the map plays by itself, and then the next level opens.
+  useEffect(() => {
+    if (!journey) return;
+    const timers: number[] = [];
+    const after = (ms: number, run: () => void) => timers.push(window.setTimeout(run, ms));
+    const drive = SET_OFF_MS + DRIVE_MS;
+    after(SET_OFF_MS, () => play(theme.sounds.horn));
+    if (journey.from < LEVELS) after(drive + ARRIVED_MS, () => enterLatest.current(journey.from + 1));
+    else {
+      after(drive, () => {
+        setPhase('parade');
+        play('parade');
+      });
+      after(drive + PARADE_MS, () => {
+        setPhase('bursting');
+        play('gate');
+      });
+      after(drive + PARADE_MS + BURST_MS * 0.6, () => play('burst'));
+      after(drive + PARADE_MS + BURST_MS, () => enterLatest.current(SURPRISE));
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [journey, theme]);
+
+  useEffect(() => {
+    if (phase !== 'parade' || reducedMotion()) return;
+    const air = new Particles(canvas.current!);
+    const { clientWidth, clientHeight } = screen.current!;
+    air.resize(clientWidth, clientHeight);
+    air.confetti(clientWidth, clientHeight, PARADE_MS);
+    return () => air.dispose();
+  }, [phase]);
+
+  const homes = useMemo(() => (map ? map.stops.slice(0, LEVELS).map((_, i) => homeOf(map, i)) : []), [map]);
+  const decor = useMemo(() => (map ? plant(map, theme.roadside, homes) : []), [map, homes, theme]);
+
   return (
-    <main className={`screen trail ${world}`} data-testid="trail">
-      <svg className="backdrop" viewBox="0 0 400 400" preserveAspectRatio="xMidYMin slice" aria-hidden><theme.TrailScene /></svg>
+    <main className={`screen trail ${world}`} data-testid="trail" ref={screen}>
+      {map && (
+        <>
+          <svg className="map-ground" width={map.width} height={map.height} aria-hidden>
+            <theme.MapGround width={map.width} height={map.height} sky={map.sky} />
+            {['edge', 'top', 'dash'].map((part) => <path key={part} className={`way-${part}`} d={`M${map.road.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`} />)}
+          </svg>
+          {decor.map((d) => {
+            const { Art: Drawing } = theme.roadside[d.index]!;
+            return <div key={`${d.x},${d.y}`} className="map-decor" style={box(d, d.size)}><Art><Drawing /></Art></div>;
+          })}
+          {homes.map((home, i) => wins.includes(i + 1) && (
+            <div key={i} className="map-home" style={box(home, map.stop * 0.86)}><Art><theme.Target look="done" variant={i + 1} /></Art></div>
+          ))}
+          {map.stops.map((at, i) => {
+            const n = i + 1;
+            const surprise = n === SURPRISE;
+            const state = wins.includes(n) ? 'done' : n === next ? 'next' : surprise && wins.includes(LEVELS) ? 'done' : 'asleep';
+            return (
+              <Stop key={n} n={n} state={state} style={box(at, map.stop)} label={surprise ? 'Surprise level' : `Level ${n}`} onOpen={() => enter(n)}>
+                {surprise ? (
+                  <div className={phase === 'bursting' ? 'gift bursting' : phase === 'parade' ? 'gift eager' : 'gift'}><GiftBox awake={state !== 'asleep'} /></div>
+                ) : state === 'done' ? (
+                  <StickerBadge sticker={theme.stickers[trail][i]!} />
+                ) : (
+                  <Disc n={n} awake={state === 'next'} />
+                )}
+              </Stop>
+            );
+          })}
+          <Rider
+            key={parkedAt}
+            theme={theme}
+            trail={trail}
+            look={look}
+            map={map}
+            from={journey ? journey.from : null}
+            to={parkedAt}
+            onPress={() => {
+              play(theme.sounds.horn);
+              updateSave((s) => withOtherLook(s, world));
+            }}
+          />
+          {(phase === 'parade' || phase === 'bursting') && <Parade theme={theme} map={map} />}
+        </>
+      )}
+      <canvas ref={canvas} className="air" />
       <div className="hud">
-        <RoundButton testId="home" label="Home" onPress={() => go({ screen: 'title' })}><HomeIcon /></RoundButton>
-        <div className="who"><Animal trail={trail} /></div>
+        <RoundButton testId="home" label="Home" onPress={(at) => travel({ screen: 'title' }, 'out', at)}><HomeIcon /></RoundButton>
+        <div className="who"><svg viewBox="-4 -14 108 112" aria-hidden><Animal trail={trail} /></svg></div>
         <SoundButton />
       </div>
-      <div className="map">
-        {[{ points: TALL, name: 'tall' }, { points: WIDE, name: 'wide' }].map(({ points, name }) => (
-          <svg key={name} className={`way ${name}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-            <path d={curve(points)} className="way-edge" /><path d={curve(points)} className="way-top" /><path d={curve(points)} className="way-dash" />
-          </svg>
-        ))}
-        {DECOR_TALL.map((tall, i) => {
-          const thing = i === 0 ? theme.big[0]! : theme.scenery[i % theme.scenery.length]!;
-          return <div key={i} className={i === 0 ? 'map-decor large' : 'map-decor'} style={spot(tall, DECOR_WIDE[i]!)}><Art size={i === 0 ? 2 : 1}><thing.Art /></Art></div>;
-        })}
-        {TALL.map((tall, i) => {
-          const n = i + 1;
-          const surprise = n === SURPRISE;
-          const state = wins.includes(n) ? 'done' : n === next ? 'next' : surprise && open ? 'done' : 'asleep';
-          return (
-            <Stop
-              key={n}
-              n={n}
-              state={state}
-              style={spot(tall, WIDE[i]!)}
-              label={surprise ? 'Surprise level' : `Level ${n}`}
-              onOpen={() => go(surprise ? newSurprise(world, trail) : { screen: 'play', world, trail, level: n })}
-            >
-              {surprise ? <Gift awake={state !== 'asleep'} /> : state === 'done' ? <StickerBadge sticker={theme.stickers[i]!} gold={trail === 'big'} /> : <Disc n={n} awake={state === 'next'} />}
-              {state === 'next' && <div className="parked"><Art><theme.Vehicle facing="right" load={1} /></Art></div>}
-            </Stop>
-          );
-        })}
-      </div>
+      {phase !== 'still' && journey && (
+        <button type="button" className="skip" data-testid="skip" aria-label="Go on" onClick={() => enter(journey.from + 1)} />
+      )}
     </main>
   );
 }
+
+/** The rescued house or island stands behind its stop. */
+const homeOf = ({ stops, stop }: Map, i: number): Point => ({ x: stops[i]!.x + stop * (i % 2 ? 0.42 : -0.3), y: stops[i]!.y - stop * 0.86 });
+
+type RiderProps = { theme: Theme; trail: Trail; look: number; map: Map; from: number | null; to: number; onPress: () => void };
+
+/** The vehicle beside its stop. It drives here from the last one after a win, and a tap changes its look. */
+function Rider({ theme, trail, look, map, from, to, onPress }: RiderProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [hops, setHops] = useState(0);
+  const size = Math.max(60, map.stop * 0.95);
+  const lift = map.stop * 0.5 + size * 0.42;
+  const end = map.stops[to - 1]!;
+  const start = from === null ? end : map.stops[from - 1]!;
+  const [dx, dy] = [end.x - start.x, end.y - start.y];
+  const facing: Dir = Math.abs(dx) > Math.abs(dy) * 0.6 ? (dx < 0 ? 'left' : 'right') : 'up';
+
+  useLayoutEffect(() => {
+    if (from === null || reducedMotion()) return;
+    const stretch = map.road.slice((from - 1) * STEPS, (to - 1) * STEPS + 1);
+    const drive = button.current!.animate(
+      { transform: stretch.map((p) => `translate(${p.x - end.x}px, ${p.y - end.y}px)`) },
+      { delay: SET_OFF_MS, duration: DRIVE_MS, easing: 'ease-in-out', fill: 'backwards' },
+    );
+    return () => drive.cancel();
+  }, [map, from, to, end]);
+
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="rider"
+      style={box({ x: end.x, y: end.y - lift }, size)}
+      data-testid="trail-vehicle"
+      data-look={look}
+      aria-label={`Change the look: ${theme.looks[look]!.name}`}
+      onClick={() => {
+        setHops(hops + 1);
+        onPress();
+      }}
+    >
+      <div key={hops} className={hops ? 'rider-art hopping' : 'rider-art'}><Art><theme.Vehicle facing={facing} load={2} look={theme.looks[look]!} driver={trail} /></Art></div>
+    </button>
+  );
+}
+
+const HATS: readonly (HatName | undefined)[] = ['party', 'crown', undefined, 'party', 'flowers', 'party', undefined, 'wizard', 'party', 'pirate'];
+
+/** The ten friends of this trail walk up the road and gather round the present. */
+function Parade({ theme, map }: { theme: Theme; map: Map }) {
+  const line = useRef<HTMLDivElement>(null);
+  const size = map.stop * 0.92;
+  const gift = map.stops.at(-1)!;
+  const side = Math.min(map.width - size * 2.6, Math.max(size * 2.6, gift.x));
+  useLayoutEffect(() => {
+    if (reducedMotion()) return;
+    const road = map.road.slice(6 * STEPS);
+    const walks = [...line.current!.children].map((friend, i) => {
+      const home = seat(i, side, gift, size, map);
+      return friend.animate(
+        { transform: [...road, home].map((p) => `translate(${p.x - home.x}px, ${p.y - home.y}px)`), opacity: [0, 1, ...road.slice(1).map(() => 1)] },
+        { delay: i * 150, duration: PARADE_MS - 1900, easing: 'linear', fill: 'backwards' },
+      );
+    });
+    return () => walks.forEach((walk) => walk.cancel());
+  }, [map]);
+  return (
+    <div className="parade" data-testid="parade" ref={line}>
+      {HATS.map((hat, i) => (
+        <svg key={i} viewBox="-42 -112 84 116" style={{ ...box(seat(i, side, gift, size, map), size), zIndex: i < 5 ? 1 : 2 }} aria-hidden>
+          <g className="jumper" style={{ animationDelay: `${-i * 170}ms` }}><Friend kind={theme.friends[(i + 1) % theme.friends.length]!} hat={hat} /></g>
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+/** Two rows of five in front of the present. */
+const seat = (i: number, middle: number, gift: Point, size: number, { stop }: Map): Point => ({
+  x: middle + ((i % 5) - 2) * size * 0.74 + (i < 5 ? 0 : size * 0.3),
+  y: gift.y + stop * 0.86 + (i < 5 ? 0 : size * 0.6),
+});
 
 type StopProps = { n: number; state: 'done' | 'next' | 'asleep'; style: CSSProperties; label: string; onOpen: () => void; children: ReactNode };
 
@@ -102,7 +328,7 @@ function Stop({ n, state, style, label, onOpen, children }: StopProps) {
         onOpen();
       }}
     >
-      <div key={wiggles} className={wiggles ? 'stop-art wiggle' : 'stop-art'}>{children}</div>
+      <div key={wiggles} className={wiggles ? 'stop-art locked-wobble' : 'stop-art'}>{children}</div>
     </button>
   );
 }
@@ -110,21 +336,9 @@ function Stop({ n, state, style, label, onOpen, children }: StopProps) {
 const Disc = ({ n, awake }: { n: number; awake: boolean }) => (
   <svg className="badge" viewBox="0 0 120 120" aria-hidden>
     <circle cx={60} cy={66} r={52} fill="#1c2f5c" opacity={0.2} />
-    <circle cx={60} cy={60} r={54} fill="#fff" opacity={awake ? 1 : 0.75} />
+    <circle cx={60} cy={60} r={54} fill="#fff" opacity={awake ? 1 : 0.85} />
     <circle cx={60} cy={60} r={44} fill={awake ? fill('orange') : '#b9c5dc'} />
     <path d="M27 46Q36 26 58 24" stroke="#fff" strokeWidth={6} strokeLinecap="round" fill="none" opacity={awake ? 0.7 : 0.4} />
-    <text x={60} y={80} textAnchor="middle" className="number" fill="#fff" opacity={awake ? 1 : 0.85}>{n}</text>
-  </svg>
-);
-
-const Gift = ({ awake }: { awake: boolean }) => (
-  <svg className="badge" viewBox="0 0 120 120" aria-hidden opacity={awake ? 1 : 0.8}>
-    <circle cx={60} cy={66} r={52} fill="#1c2f5c" opacity={0.2} />
-    <circle cx={60} cy={60} r={54} fill="#fff" />
-    <circle cx={60} cy={60} r={44} fill={awake ? fill('purple') : '#b9c5dc'} />
-    <rect x={35} y={52} width={50} height={36} rx={6} fill={awake ? '#ff6fa3' : '#98a6c4'} /><rect x={31} y={42} width={58} height={16} rx={6} fill={awake ? '#ff8fb8' : '#a7b3cd'} />
-    <path d="M55 42h10v46H55z" fill={awake ? '#ffe27a' : '#cfd8ea'} />
-    <path d="M60 42Q38 40 42 28T60 42Q82 40 78 28T60 42z" fill="none" stroke={awake ? '#ffe27a' : '#cfd8ea'} strokeWidth={7} strokeLinejoin="round" />
-    {awake && <Star x={92} y={26} r={11} color="#ffd257" />}
+    <text x={60} y={80} textAnchor="middle" className="number" fill="#fff" opacity={awake ? 1 : 0.9}>{n}</text>
   </svg>
 );

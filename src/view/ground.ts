@@ -32,6 +32,13 @@ export function spots(level: Level, layout: Layout, test: (cell: Cell) => boolea
   return [...Array(level.w * level.h).keys()].filter(test).map((cell) => toScreen(layout, cell));
 }
 
+/** The visible ground with a round-cornered hole where the board is, as an SVG path to fill by the even-odd rule. */
+export const around = ({ x0, y0, x1, y1 }: Pick<Ground, 'x0' | 'y0' | 'x1' | 'y1'>, { cols, rows }: Layout): string => {
+  const [out, r, w, h] = [22, 70, cols * 100, rows * 100];
+  const hole = `M${r - out} ${-out}H${w + out - r}q${r} 0 ${r} ${r}V${h + out - r}q0 ${r} ${-r} ${r}H${r - out}q${-r} 0 ${-r} ${-r}V${r - out}q0 ${-r} ${r} ${-r}Z`;
+  return `M${x0} ${y0}H${x1}V${y1}H${x0}Z${hole}`;
+};
+
 export type Decor = { readonly x: number; readonly y: number; readonly roll: number; readonly scale: number; readonly nearBoard: boolean };
 
 /** Places for scenery on the land around the board, back to front. */
@@ -56,7 +63,7 @@ export function decor({ x0, y0, x1, y1, horizon }: Ground, { cols, rows }: Layou
       const away = Math.max(-col - 1, col - cols, -row - 1, row - rows);
       if (cols > 0 && away > 0 && alone < 0.5) continue;
       // Tall things just below the board would stand in front of its last row.
-      out.push({ x: beside ? x + (col < 0 ? -14 : 14) : x, y: row === rows ? y + 26 : row === -1 ? Math.min(y, -26) : y, roll, scale, nearBoard: row === rows });
+      out.push({ x: beside ? x + (col < 0 ? -30 : 30) : x, y: row === rows ? y + 26 : row === -1 ? Math.min(y, -26) : y, roll, scale, nearBoard: row === rows });
     }
   }
   return out;

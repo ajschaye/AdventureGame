@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { Dir } from '../engine/types.ts';
-import { Eyes, fill, Flower, Friend, FRIENDS, Shadow, Smile } from './common.tsx';
-import type { TargetLook } from './types.ts';
+import { Eyes, fill, Flower, Shadow, Smile } from './common.tsx';
+import { Animal, Friend, Hat } from './friends.tsx';
+import type { TargetLook, VehicleProps } from './types.ts';
 
 function Wheel({ x, y = 74, r = 11 }: { x: number; y?: number; r?: number }) {
   return (
@@ -32,22 +32,21 @@ function Tank({ x, y, load }: { x: number; y: number; load: number }) {
   );
 }
 
-function TruckSide({ load }: { load: number }) {
+type Body = Omit<VehicleProps, 'facing'>;
+
+function TruckSide({ load, look, driver }: Body) {
   return (
     <g>
       <Shadow y={83} rx={44} ry={8} />
       <g className="chassis">
-        <path d="M5 72V44q0 -7 7 -7h46V26q0 -9 9 -9h11q8 0 11 7l7 17q2 4 2 9v22z" fill={fill('red')} />
+        <g transform="translate(12 -11) scale(.46)"><Animal trail={driver} hat={look.hat} /></g>
+        <path d="M5 72V44q0 -7 7 -7h46V26q0 -9 9 -9h11q8 0 11 7l7 17q2 4 2 9v22z" fill={fill(look.paint)} />
         <path d="M5 60h93v12H5z" fill="#fff6ea" />
         <path d="M5 60h93v3H5z" fill="#ffd257" />
         <path d="M63 41V30q0 -6 6 -6h8q6 0 8 5l5 12z" fill={fill('glass')} />
         <Eyes x={77} y={35} r={6.2} gap={13} look={[0.7, 0.1]} />
         <Smile x={88} y={51} w={9} />
         <Tank x={16} y={42} load={load} />
-        <g transform="rotate(-4 34 30)">
-          <path d="M4 26h54M4 34h54" stroke="#f7f9ff" strokeWidth={3.6} strokeLinecap="round" />
-          <path d="M11 26v8M20 26v8M29 26v8M38 26v8M47 26v8" stroke="#ccd6ee" strokeWidth={3} />
-        </g>
         <Beacon x={72} y={17} />
         <rect x={93} y={64} width={8} height={9} rx={4} fill={fill('yellow')} />
         <circle cx={96} cy={55} r={3.6} fill="#fff3b0" />
@@ -59,15 +58,15 @@ function TruckSide({ load }: { load: number }) {
   );
 }
 
-function TruckFront({ load }: { load: number }) {
+function TruckFront({ load, look, driver }: Body) {
   return (
     <g>
       <Shadow y={85} rx={33} ry={8} />
       <rect x={18} y={64} width={13} height={21} rx={6} fill="#363b5c" />
       <rect x={69} y={64} width={13} height={21} rx={6} fill="#363b5c" />
       <g className="chassis">
-        <path d="M27 14h46" stroke="#f7f9ff" strokeWidth={5} strokeLinecap="round" />
-        <rect x={17} y={17} width={66} height={61} rx={15} fill={fill('red')} />
+        <g transform="translate(26 -26) scale(.48)"><Animal trail={driver} hat={look.hat} /></g>
+        <rect x={17} y={17} width={66} height={61} rx={15} fill={fill(look.paint)} />
         <rect x={24} y={25} width={52} height={27} rx={10} fill={fill('glass')} />
         <Eyes x={50} y={39} r={8.6} gap={23} look={[0, 0.5]} />
         <rect x={17} y={62} width={66} height={12} rx={6} fill="#fff6ea" />
@@ -82,7 +81,7 @@ function TruckFront({ load }: { load: number }) {
   );
 }
 
-function TruckBack({ load }: { load: number }) {
+function TruckBack({ load, look, driver }: Body) {
   return (
     <g>
       <Shadow y={85} rx={33} ry={8} />
@@ -91,8 +90,9 @@ function TruckBack({ load }: { load: number }) {
       <g className="chassis">
         <Beacon x={33} y={15} />
         <Beacon x={67} y={15} />
-        <rect x={17} y={14} width={66} height={64} rx={13} fill={fill('red')} />
-        <path d="M26 20h48q4 0 4 4v3H22v-3q0 -4 4 -4z" fill="#ff9d8f" opacity={0.6} />
+        <g transform="translate(26 -28) scale(.48)"><Animal trail={driver} hat={look.hat} back /></g>
+        <rect x={17} y={14} width={66} height={64} rx={13} fill={fill(look.paint)} />
+        <path d="M26 20h48q4 0 4 4v3H22v-3q0 -4 4 -4z" fill="#fff" opacity={0.3} />
         <path d="M37 6v50M63 6v50" stroke="#f7f9ff" strokeWidth={4.4} strokeLinecap="round" />
         <path d="M37 14h26M37 24h26M37 34h26M37 44h26" stroke="#ccd6ee" strokeWidth={4} />
         <rect x={17} y={60} width={66} height={13} rx={6} fill="#fff6ea" />
@@ -104,11 +104,13 @@ function TruckBack({ load }: { load: number }) {
   );
 }
 
-export function Truck({ facing, load }: { facing: Dir; load: number }) {
-  if (facing === 'up') return <TruckBack load={load} />;
-  if (facing === 'down') return <TruckFront load={load} />;
-  return <g transform={facing === 'left' ? 'matrix(-1 0 0 1 100 0)' : undefined}><TruckSide load={load} /></g>;
+export function Truck({ facing, ...body }: VehicleProps) {
+  if (facing === 'up') return <TruckBack {...body} />;
+  if (facing === 'down') return <TruckFront {...body} />;
+  return <g transform={facing === 'left' ? 'matrix(-1 0 0 1 100 0)' : undefined}><TruckSide {...body} /></g>;
 }
+
+export const TOWNSFOLK = ['cat', 'dog', 'bunny', 'bear', 'panda', 'pig'] as const;
 
 const HOUSES = [
   { wall: 'wallA', roof: ['#ff8a6b', '#e2545a'], door: '#3f8fe0' },
@@ -137,7 +139,7 @@ export function Home({ look, variant }: { look: TargetLook; variant: number }) {
       <Eyes x={50} y={43} r={6.6} gap={38} mood={safe ? 'happy' : 'worried'} />
       <path d="M37 84V68q0 -11 13 -11t13 11v16z" fill={safe ? '#6b3b32' : house.door} />
       {safe ? (
-        <g transform="translate(50 86) scale(.62)"><g className="pop-in"><Friend kind={FRIENDS[variant % 4]!} /></g></g>
+        <g transform="translate(50 87) scale(.5)"><g className="pop-in"><Friend kind={TOWNSFOLK[variant % TOWNSFOLK.length]!} /></g></g>
       ) : (
         <circle cx={58} cy={73} r={2.4} fill="#ffe27a" />
       )}
@@ -192,11 +194,15 @@ export const DropPickup = () => (
   </g>
 );
 
+/** A gate and its button have the same colour, and a second pair on the board has another. */
+const PAIRS = [{ paint: 'red', main: '#ff5a63', deep: '#c23148' }, { paint: 'purple', main: '#9a72ee', deep: '#5f3fbf' }] as const;
+export const pairOf = (pair: number) => PAIRS[pair % PAIRS.length]!;
+
 /**
  * Two posts, two arms that swing open, and a lock with a face. Upright means the way through runs across the screen,
  * so the arms stand from top to bottom to bar it.
  */
-export function GateFrame({ upright, post, arm }: { upright: boolean; post: ReactNode; arm: ReactNode }) {
+export function GateFrame({ upright, pair, post, arm }: { upright: boolean; pair: number; post: ReactNode; arm: ReactNode }) {
   const posts = upright ? [[50, 16], [50, 100]] : [[6, 76], [94, 76]];
   return (
     <g>
@@ -209,26 +215,27 @@ export function GateFrame({ upright, post, arm }: { upright: boolean; post: Reac
         ))}
       </g>
       <g className="lock">
-        <circle cx={50} cy={50} r={16} fill={fill('yellow')} stroke="#fff" strokeWidth={4} />
+        <circle cx={50} cy={50} r={17} fill={fill(pairOf(pair).paint)} stroke="#fff" strokeWidth={4} />
         <Eyes x={50} y={48} r={4.2} gap={12} />
-        <path d="M45 57h10" stroke="#2c2f52" strokeWidth={2.6} strokeLinecap="round" />
+        <path d="M45 57h10" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" />
       </g>
       {upright && <g transform={`translate(${posts[1]!.join(' ')})`}>{post}</g>}
     </g>
   );
 }
 
-export const Barrier = ({ upright }: { upright: boolean }) => (
+export const Barrier = ({ upright, pair }: { upright: boolean; pair: number }) => (
   <GateFrame
     upright={upright}
+    pair={pair}
     post={<>
       <ellipse cy={7} rx={13} ry={5} fill="#16305a" opacity={0.2} />
       <rect x={-7} y={-46} width={14} height={54} rx={6} fill={fill('steel')} />
-      <circle cy={-48} r={9} fill="#ff5364" /><circle className="glow" cy={-48} r={9} fill="#ffd0c2" />
+      <circle cy={-48} r={9} fill={pairOf(pair).main} /><circle className="glow" cy={-48} r={9} fill="#fff" opacity={0.7} />
     </>}
     arm={<>
       <rect x={6} y={42} width={45} height={16} rx={7} fill="#fffaf2" />
-      <path d="M15 42h9l-6 16h-9zM33 42h9l-6 16h-9z" fill="#ff5a63" />
+      <path d="M15 42h9l-6 16h-9zM33 42h9l-6 16h-9z" fill={pairOf(pair).main} />
     </>}
   />
 );
@@ -238,8 +245,8 @@ export const Puddle = () => (
     <path d="M12 66q-4 -16 14 -18q6 -15 25 -11q20 -8 29 9q16 5 10 20q-3 15 -24 13q-16 9 -31 1q-20 1 -23 -14z" fill="#4aa862" opacity={0.5} />
     <path d="M17 64q-3 -12 12 -14q6 -12 22 -8q17 -7 25 7q13 4 8 16q-3 12 -20 10q-14 8 -27 1q-17 1 -20 -12z" fill={fill('water')} />
     <path d="M28 55q8 -8 20 -6" stroke="#fff" strokeWidth={4.5} strokeLinecap="round" fill="none" opacity={0.85} />
-    <Eyes x={52} y={60} r={5} gap={17} />
-    <Smile x={52} y={68} w={9} />
+    <g className="peek"><Duck /></g>
+    <path d="M22 66q8 14 28 12t30 -6q-2 12 -20 10q-14 8 -27 1q-17 1 -20 -12q1 -4 9 -5z" fill={fill('water')} />
     <g className="drops" fill="#5cc6f8">
       <path d="M24 44q5 7 0 10q-5 -3 0 -10z" /><path d="M50 32q6 8 0 12q-6 -4 0 -12z" /><path d="M77 42q5 7 0 10q-5 -3 0 -10z" />
     </g>
@@ -249,14 +256,13 @@ export const Puddle = () => (
 export const Log = () => (
   <g>
     <Shadow y={77} rx={42} ry={9} />
+    <g className="peek"><g transform="translate(46 50) scale(.52)"><Squirrel /></g></g>
     <path d="M70 47q12 -8 10 -26" stroke="#94603f" strokeWidth={8} strokeLinecap="round" fill="none" />
     <circle cx={80} cy={20} r={13} fill={fill('treeA')} /><circle cx={91} cy={29} r={9} fill={fill('treeB')} />
     <rect x={9} y={43} width={80} height={33} rx={16} fill={fill('bark')} />
     <path d="M38 51h28M46 66h32" stroke="#7a4a2e" strokeWidth={3.2} strokeLinecap="round" opacity={0.6} />
     <ellipse cx={22} cy={59.5} rx={14} ry={16.5} fill="#f4d3a4" />
     <ellipse cx={22} cy={59.5} rx={8.5} ry={10.5} fill="none" stroke="#d59f6b" strokeWidth={2.6} />
-    <Eyes x={56} y={55} r={5.2} gap={16} />
-    <Smile x={56} y={64} w={8} />
     <g transform="translate(76 45)"><path d="M-3 0h7v-9h-7z" fill="#fff2dc" /><path d="M-10 -8q1 -12 11 -12t11 12z" fill="#ff6b6b" /><circle cx={-3} cy={-13} r={2} fill="#fff" /><circle cx={5} cy={-12} r={2} fill="#fff" /></g>
   </g>
 );
@@ -268,8 +274,7 @@ export const Cone = () => (
     <path d="M43 12q7 -6 14 0l16 60H27z" fill={fill('orange')} />
     <path d="M37.500 34h25l4 15h-33z" fill="#fff8ee" />
     <path d="M45 16l-11 46" stroke="#fff" strokeWidth={3.6} strokeLinecap="round" opacity={0.4} />
-    <Eyes x={50} y={41} r={5.6} gap={15} />
-    <Smile x={50} y={57} w={11} open />
+    <path d="M31 57h38l3 11H28z" fill="#fff8ee" />
   </g>
 );
 
@@ -281,8 +286,7 @@ export const Ball = () => (
       <path d="M50 18Q30 46 44 79Q18 72 19 47Q23 22 50 18z" fill="#ff6b7a" opacity={0.92} />
       <path d="M50 18Q74 40 66 75Q82 64 81 46Q76 21 50 18z" fill="#47b7f5" opacity={0.92} />
       <ellipse cx={39} cy={31} rx={9} ry={5} fill="#fff" opacity={0.55} transform="rotate(-30 39 31)" />
-      <Eyes x={52} y={46} r={6} gap={17} />
-      <Smile x={52} y={57} w={10} />
+      <circle cx={50} cy={19} r={5} fill="#fff" />
     </g>
   </g>
 );
@@ -297,18 +301,13 @@ export function Goose({ hat = false }: { hat?: boolean }) {
       <path className="beak" d="M86 20q14 0 14 6q-4 5 -14 4z" fill="#ff9c33" />
       <Eyes x={76} y={18} r={5} gap={12} look={[0.5, 0]} />
       <circle cx={70} cy={28} r={3.4} fill="#ffb1c4" opacity={0.8} />
-      {hat ? <PartyHat x={73} y={7} /> : <path d="M62 38q12 7 25 1l1 7q-13 6 -26 0z" fill="#ff6f8f" />}
+      {hat && <PartyHat x={73} y={7} />}
+      {!hat && <path d="M62 38q12 7 25 1l1 7q-13 6 -26 0z" fill="#ff6f8f" />}
     </g>
   );
 }
 
-export const PartyHat = ({ x, y }: { x: number; y: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(-8)`}>
-    <path d="M-13 3L0 -29L13 3q-13 5 -26 0z" fill="#8b63e8" />
-    <path d="M-9 -7l14 -8M-4 -19l6 -3M-11 1l21 -8" stroke="#ffe27a" strokeWidth={3.6} strokeLinecap="round" />
-    <circle cx={0} cy={-30} r={5.4} fill="#ff6fa3" />
-  </g>
-);
+export const PartyHat = ({ x, y }: { x: number; y: number }) => <g transform={`translate(${x} ${y}) rotate(-8) scale(.78)`}><Hat name="party" /></g>;
 
 export function Tree({ x, y, s = 1, tone = 'treeA' }: { x: number; y: number; s?: number; tone?: 'treeA' | 'treeB' }) {
   return (
@@ -426,12 +425,162 @@ export const Paws = () => (
   </g>
 );
 
-export const Helmet = () => (
+const Duck = () => (
+  <g transform="translate(34 24)">
+    <path d="M0 26q-2 -9 8 -9q4 0 6 -3a10 10 0 1 1 16 3q6 12 -6 17H8q-7 0 -8 -8z" fill={fill('yellow')} />
+    <path d="M31 8q9 0 9 4q-3 4 -10 3z" fill="#ff8a2b" /><circle cx={25} cy={7} r={2.4} fill="#2c2f52" /><path d="M7 23q7 -3 12 1q-3 7 -12 -1z" fill="#ffb52e" />
+  </g>
+);
+
+/** Faces right, 100 units wide. */
+export const Squirrel = () => (
   <g>
-    <path d="M14 64q-6 -2 -4 8q40 18 80 0q2 -10 -4 -8z" fill="#c92c40" />
-    <path d="M20 66q-4 -44 30 -46t30 46q-30 12 -60 0z" fill={fill('red')} />
-    <path d="M50 14q7 0 7 10v18h-14V24q0 -10 7 -10z" fill="#ff9d8f" />
-    <path d="M50 34q10 4 14 3q2 18 -14 25q-16 -7 -14 -25q4 1 14 -3z" fill={fill('gold')} stroke="#fff" strokeWidth={3} />
-    <path d="M28 52q0 -18 11 -24" stroke="#fff" strokeWidth={4} strokeLinecap="round" fill="none" opacity={0.5} />
+    <path d="M30 92Q-6 88 4 48Q10 20 32 28Q44 36 32 48Q22 56 34 74z" fill="#e58a4a" /><path d="M24 80Q6 74 12 50Q18 34 28 38Q20 56 28 74z" fill="#ffc890" />
+    <path d="M28 92Q24 58 50 56Q72 58 68 92z" fill="#d9743a" /><path d="M42 92Q40 66 53 66Q64 68 62 92z" fill="#ffe3c2" />
+    <path d="M38 26L36 6L52 16zM74 26L78 6L62 16z" fill="#d9743a" stroke="#d9743a" strokeWidth={3} strokeLinejoin="round" />
+    <ellipse cx={57} cy={37} rx={26} ry={23} fill="#e58a4a" /><ellipse cx={60} cy={47} rx={14} ry={10} fill="#ffe3c2" />
+    <Eyes x={58} y={34} r={6} gap={20} /><ellipse cx={60} cy={43} rx={3.6} ry={2.6} fill="#4a3550" /><Smile x={60} y={48} w={9} />
+    <path d="M52 78q-2 -12 10 -12q13 0 11 12q-10 14 -21 0z" fill="#a8663c" /><path d="M50 72q12 -10 25 0q-12 6 -25 0z" fill="#7a4a2e" />
+  </g>
+);
+
+export const Hydrant = () => (
+  <g>
+    <g className="spout" fill="#7fd4ff" stroke="#fff" strokeWidth={2}>
+      <path d="M44 14Q40 -34 14 -40Q32 -20 34 12zM56 14Q60 -34 86 -40Q68 -20 66 12zM45 12Q46 -46 50 -58Q54 -46 55 12z" />
+    </g>
+    <Shadow y={81} rx={30} ry={8} />
+    <rect x={27} y={70} width={46} height={12} rx={6} fill="#d23247" />
+    <path d="M33 72V34q0 -17 17 -17t17 17v38z" fill={fill('red')} />
+    <circle cx={27} cy={47} r={8} fill="#ffd257" /><circle cx={73} cy={47} r={8} fill="#ffd257" /><rect x={28} y={33} width={44} height={7} rx={3.5} fill="#ffd257" />
+    <rect x={45} y={9} width={10} height={11} rx={4} fill="#ffd257" />
+    <circle cx={50} cy={55} r={9} fill="#fff6ea" /><circle cx={50} cy={55} r={4.4} fill="#d23247" />
+    <path d="M40 44v-9q1 -10 7 -11" stroke="#fff" strokeWidth={3.6} strokeLinecap="round" fill="none" opacity={0.6} />
+  </g>
+);
+
+/** One end of the tunnel: a stone arch over a dark way in. */
+export const TunnelEnd = () => (
+  <g>
+    <ellipse cx={50} cy={84} rx={48} ry={9} fill="#16305a" opacity={0.22} />
+    <path d="M1 84Q-3 4 50 0Q103 4 99 84z" fill={fill('leaf')} />
+    <path d="M12 85V52Q12 14 50 14T88 52V85z" fill={fill('steel')} />
+    <path d="M12 58h11M14 40l11 5M25 24l8 10M43 14l2 12M61 15l-4 12M77 26l-9 9M87 42l-12 4M88 60H77" stroke="#8f9cc0" strokeWidth={3} />
+    <path d="M23 86V54Q23 26 50 26T77 54V86z" fill="#2b2f55" /><path d="M31 86V58Q31 36 50 36T69 58V86z" fill="#1c1f40" />
+    <circle cx={50} cy={13} r={10} fill="#ffc93d" stroke="#fff" strokeWidth={3} /><path d="M50 7l2 4 4.500 .6 -3.200 3.100 .7 4.500 -4 -2.100 -4 2.100 .7 -4.500 -3.200 -3.100 4.500 -.6z" fill="#fff" />
+    <Flower x={6} y={76} r={7} /><Flower x={94} y={74} r={7} color="#fff" heart="#ffc23d" />
+  </g>
+);
+
+/** The castle of the last level, on 200 by 200 units. Each delivery saves one more part of it. */
+export function Castle({ helped }: { helped: number }) {
+  const [left, right, keep] = [helped >= 1, helped >= 2, helped >= 3];
+  const tower = (x: number, part: number, safe: boolean, late: boolean) => (
+    <g>
+      <rect x={x - 25} y={54} width={50} height={122} rx={7} fill={fill(safe ? 'wallD' : 'stone')} />
+      <path d={`M${x - 32} 58L${x} 2L${x + 32} 58q-32 10 -64 0z`} fill={safe ? '#ff7f9f' : '#6f7596'} />
+      <path d={`M${x} 4v-20`} stroke="#fff" strokeWidth={4} strokeLinecap="round" /><path className="flag" d={`M${x} -17l24 8l-24 8z`} fill={safe ? '#ffc93d' : '#9aa1bd'} />
+      <path d={`M${x - 9} 96V84q0 -10 9 -10t9 10v12z`} fill={safe ? '#fff0a8' : '#4b4468'} stroke="#fff" strokeWidth={3} />
+      {!safe && <g className={`fire part-${part}`}><Flame x={x - 12} y={50} s={1.1} late={late} /><Flame x={x + 12} y={44} s={1.25} late={!late} /><Flame x={x} y={124} s={0.9} /></g>}
+    </g>
+  );
+  return (
+    <g>
+      <ellipse cx={100} cy={180} rx={98} ry={15} fill="#16305a" opacity={0.18} />
+      {tower(32, 1, left, false)}
+      {tower(168, 2, right, true)}
+      <path d="M44 178V76h12v-13h17v13h18v-13h18v13h18v-13h17v13h12V178z" fill={fill(keep ? 'wallA' : 'stone')} />
+      <path d="M44 100h112" stroke="#fff" strokeWidth={4} opacity={0.35} />
+      <Eyes x={100} y={104} r={12} gap={46} mood={keep ? 'happy' : 'worried'} />
+      {keep ? <Smile x={100} y={117} w={20} open /> : <circle cx={100} cy={124} r={4.6} fill="#4b4468" />}
+      <path d="M76 178V152q0 -20 24 -20t24 20v26z" fill={keep ? '#6b3b32' : '#a4623f'} stroke="#fff" strokeWidth={4} />
+      {!keep && <path d="M88 138v40M100 133v45M112 138v40" stroke="#7a4326" strokeWidth={3} />}
+      {!keep && <g className="fire part-3"><Flame x={62} y={78} s={1.2} /><Flame x={100} y={66} s={1.8} late /><Flame x={139} y={78} s={1.2} /></g>}
+      {left && <g transform="translate(32 180) scale(.62)"><g className="pop-in"><Friend kind="bunny" /></g></g>}
+      {right && <g transform="translate(168 180) scale(.62)"><g className="pop-in"><Friend kind="pig" /></g></g>}
+      {keep && <g transform="translate(100 182) scale(.72)"><g className="pop-in"><Friend kind="bear" hat="crown" /></g></g>}
+      {keep && <g className="pop-in"><Flower x={62} y={176} r={11} /><Flower x={138} y={176} r={11} color="#ffb52e" heart="#fff" /><Flower x={12} y={182} r={9} color="#a98bff" /><Flower x={190} y={182} r={9} color="#fff" heart="#ffc23d" /></g>}
+    </g>
+  );
+}
+
+// Stickers
+
+const Bus = ({ body, roof, children }: { body: string; roof: string; children?: ReactNode }) => (
+  <g>
+    <Shadow y={84} rx={45} ry={8} />
+    <path d="M4 74V30q0 -11 11 -11h66q9 0 12 9l5 24v22z" fill={fill(body)} />
+    <path d="M4 33V30q0 -11 11 -11h66q9 0 12 9l1 5z" fill={roof} />
+    {children}
+    <path d="M4 62h94v5H4z" fill="#fff" opacity={0.7} />
+    <Smile x={85} y={56} w={9} /><circle cx={96} cy={68} r={3.4} fill="#fff3b0" />
+    <Wheel x={25} y={76} /><Wheel x={76} y={76} />
+  </g>
+);
+
+export const SchoolBus = () => (
+  <Bus body="yellow" roof="#ff9f2e">
+    {[10, 31, 52].map((x) => <rect key={x} x={x} y={36} width={17} height={18} rx={5} fill="#d8f4ff" stroke="#fff" strokeWidth={2} />)}
+    <circle cx={18.5} cy={47} r={6} fill="#c98a5c" /><circle cx={39.5} cy={47} r={6} fill="#ffb3c8" />
+    <rect x={73} y={34} width={21} height={19} rx={6} fill="#d8f4ff" /><Eyes x={83} y={43} r={5} gap={11} look={[0.6, 0]} />
+  </Bus>
+);
+
+export const IceCreamVan = () => (
+  <g>
+    <g transform="translate(36 22)"><path d="M-11 -10L0 14L11 -10z" fill="#e8a666" /><circle cy={-14} r={13} fill="#ffb3cf" /><circle cx={-5} cy={-18} r={4} fill="#fff" opacity={0.6} /><circle cy={-28} r={4} fill="#ff5364" /></g>
+    <Bus body="pink" roof="#fff6ea">
+      <rect x={14} y={38} width={44} height={19} rx={4} fill="#7a4f6a" /><path d="M10 34h52l4 9q-5 5 -9 0q-4 5 -9 0q-4 5 -9 0q-4 5 -9 0q-4 5 -9 0q-4 5 -11 0z" fill="#fff" /><path d="M20 34h10v10q-5 4 -10 0zM40 34h10v10q-5 4 -10 0z" fill="#5cc6f8" />
+      <rect x={71} y={34} width={22} height={19} rx={6} fill="#d8f4ff" /><Eyes x={82} y={43} r={5} gap={11} look={[0.6, 0]} />
+    </Bus>
+  </g>
+);
+
+export const PoliceCar = () => (
+  <g>
+    <Shadow y={82} rx={46} ry={8} />
+    <path d="M40 24q0 -6 6 -6h10q6 0 6 6z" fill="#4db8ff" /><path d="M51 18h5q6 0 6 6h-11z" fill="#ff5364" />
+    <path d="M20 48Q24 24 38 24h26q12 0 18 24z" fill="#3a4f9e" /><path d="M28 46q3 -15 12 -15h8v15zM54 31h9q9 0 13 15H54z" fill={fill('glass')} />
+    <Eyes x={64} y={40} r={4.6} gap={11} look={[0.6, 0]} />
+    <path d="M3 72V56q0 -11 14 -11h64q17 0 17 14v13z" fill={fill('steel')} /><path d="M3 58h95v8H3z" fill="#3a4f9e" />
+    <path d="M44 50l3 6 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1z" fill="#ffc93d" /><Smile x={82} y={52} w={9} /><circle cx={95} cy={61} r={3.4} fill="#fff3b0" />
+    <Wheel x={24} y={73} /><Wheel x={77} y={73} />
+  </g>
+);
+
+export const Digger = () => (
+  <g>
+    <Shadow y={86} rx={44} ry={8} />
+    <path d="M58 44L74 10L92 34" stroke="#f0a020" strokeWidth={10} strokeLinejoin="round" strokeLinecap="round" fill="none" />
+    <path d="M80 32h20l-2 18q-12 10 -20 -2z" fill="#6b7596" /><path d="M80 48l3 8 4 -5 4 6 4 -6 3 4 1 -9z" fill="#fff" />
+    <path d="M10 66V40q0 -8 8 -8h44q8 0 8 8v26z" fill={fill('yellow')} />
+    <path d="M18 34V18q0 -8 8 -8h18q8 0 9 8l3 16z" fill="#f0a020" /><path d="M24 34V21q0 -5 5 -5h12q5 0 6 5l2 13z" fill={fill('glass')} />
+    <Eyes x={38} y={27} r={4.8} gap={11} look={[0.6, 0]} /><Smile x={52} y={46} w={11} />
+    <rect x={5} y={62} width={72} height={24} rx={12} fill="#3d4364" /><circle cx={18} cy={74} r={7} fill="#eef2ff" /><circle cx={41} cy={74} r={7} fill="#eef2ff" /><circle cx={64} cy={74} r={7} fill="#eef2ff" />
+  </g>
+);
+
+export const Helicopter = () => (
+  <g>
+    <Shadow y={92} rx={30} ry={5} />
+    <path d="M42 44L6 32q-6 -1 -5 6l2 8l42 14z" fill="#2a86d8" /><circle cx={6} cy={34} r={11} fill="none" stroke="#fff" strokeWidth={4} /><path d="M6 24v20" stroke="#9fb4dc" strokeWidth={4} strokeLinecap="round" />
+    <path d="M32 58q0 -28 34 -28q31 0 31 26q0 20 -30 20q-35 0 -35 -18z" fill={fill('blue')} />
+    <path d="M66 32q28 0 29 23H70q-6 0 -6 -6z" fill={fill('glass')} /><Eyes x={80} y={47} r={5.4} gap={13} look={[0.5, 0]} /><Smile x={78} y={62} w={11} />
+    <path d="M62 30V18" stroke="#4b5e94" strokeWidth={5} /><path className="rotor" d="M20 17h84" stroke="#eef2ff" strokeWidth={6} strokeLinecap="round" />
+    <path d="M44 76v9M82 74v11M32 87h62" stroke="#4b5e94" strokeWidth={4.5} strokeLinecap="round" />
+  </g>
+);
+
+export const Dragon = () => (
+  <g>
+    <Shadow y={90} rx={38} ry={7} />
+    <path d="M22 82Q-2 80 4 58Q12 66 30 62z" fill="#3aaf6d" /><path d="M4 60l-6 -12l14 4z" fill="#ffb52e" />
+    <path d="M30 44Q2 42 6 16Q18 20 22 16Q26 24 36 24zM70 44Q98 42 94 16Q82 20 78 16Q74 24 64 24z" fill="#ffc93d" />
+    <path d="M24 88Q18 50 50 48T76 88q-26 7 -52 0z" fill={fill('green')} /><path d="M36 88Q34 58 50 57T64 88q-14 4 -28 0z" fill="#e8ffd0" />
+    <path d="M40 68h20M38 78h24" stroke="#b9e59a" strokeWidth={3} strokeLinecap="round" />
+    <path d="M32 14L30 -2L42 8zM68 14L70 -2L58 8z" fill="#fff6e0" /><path d="M44 6L50 -7L56 6z" fill="#ffb52e" />
+    <ellipse cx={50} cy={28} rx={29} ry={24} fill={fill('green')} /><ellipse cx={50} cy={39} rx={19} ry={12} fill="#b6f3a9" />
+    <Eyes x={50} y={23} r={7} gap={25} /><circle cx={44} cy={35} r={2} fill="#2c6b46" /><circle cx={56} cy={35} r={2} fill="#2c6b46" /><Smile x={50} y={40} w={14} open />
+    <circle cx={27} cy={34} r={4} fill="#ff8fa3" opacity={0.7} /><circle cx={73} cy={34} r={4} fill="#ff8fa3" opacity={0.7} />
   </g>
 );

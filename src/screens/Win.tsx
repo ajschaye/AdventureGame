@@ -1,43 +1,104 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { play } from '../audio/audio.ts';
-import { Friend, type FriendKind } from '../themes/common.tsx';
-import type { Sticker, Theme } from '../themes/types.ts';
+import type { Trail } from '../engine/types.ts';
+import { Star } from '../themes/common.tsx';
+import { Friend, type FriendKind } from '../themes/friends.tsx';
+import type { Theme } from '../themes/types.ts';
 import { NextIcon, ReplayIcon } from '../view/Icons.tsx';
+import { RoundButton } from '../view/controls.tsx';
+import { reducedMotion } from '../view/particles.ts';
+import type { Point } from '../view/travel.ts';
 import { StickerBadge } from './StickerBadge.tsx';
 
-/** The celebration is the reward, so a finger that is still mashing cannot skip it. */
-const GUARD_MS = 800;
+/** What a win shows: a sticker, new or not, a new look from a present, or a party when every look is found. */
+export type Prize =
+  | { readonly kind: 'sticker'; readonly n: number; readonly fresh: boolean }
+  | { readonly kind: 'look'; readonly look: number }
+  | { readonly kind: 'party'; readonly look: number };
+
+/** The celebration is the reward, so the buttons come only this long after the prize has landed. */
+const NEXT_MS = 2000;
+const FLY_MS = 950;
 
 type WinProps = {
   readonly theme: Theme;
-  readonly sticker: Sticker;
-  readonly gold: boolean;
+  readonly trail: Trail;
+  readonly prize: Prize;
   readonly friend: FriendKind;
-  readonly onNext: () => void;
+  /** Where on the screen the last target stands. The prize flies out of it. */
+  readonly from: Point;
+  readonly onNext: (button: Point) => void;
   readonly onReplay: () => void;
 };
 
-export function Win({ theme, sticker, gold, friend, onNext, onReplay }: WinProps) {
+/** The saved scene stays bright. The prize and the friends come out in front of it. */
+export function Win({ theme, trail, prize, friend, from, onNext, onReplay }: WinProps) {
+  const [landed, setLanded] = useState(false);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setReady(true), GUARD_MS);
-    return () => clearTimeout(id);
+  const box = useRef<HTMLDivElement>(null);
+  const still = prize.kind === 'sticker' && !prize.fresh;
+
+  useLayoutEffect(() => {
+    if (still || reducedMotion()) return;
+    const place = box.current!.getBoundingClientRect();
+    const dx = from.x - place.x - place.width / 2;
+    const dy = from.y - place.y - place.height / 2;
+    const flight = box.current!.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(0.1) rotate(-220deg)`, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+        { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 40}px) scale(1.25) rotate(-30deg)`, offset: 0.6, easing: 'ease-in' },
+        { transform: 'scale(1.1, 0.86)', offset: 0.85 },
+        { transform: 'none' },
+      ],
+      { duration: FLY_MS, fill: 'backwards' },
+    );
+    return () => flight.cancel();
   }, []);
-  const other = theme.friends[(theme.friends.indexOf(friend) + 1) % theme.friends.length]!;
+
+  useEffect(() => {
+    const land = setTimeout(() => {
+      setLanded(true);
+      if (prize.kind !== 'sticker') play('burst');
+    }, FLY_MS);
+    const buttons = setTimeout(() => setReady(true), FLY_MS + NEXT_MS);
+    return () => {
+      clearTimeout(land);
+      clearTimeout(buttons);
+    };
+  }, []);
+
+  const others = theme.friends.filter((f) => f !== friend);
+  const dancers = prize.kind === 'party' ? others.slice(0, 3) : others.slice(0, 1);
   return (
-    <div className="win" data-testid="win">
-      <svg className="rays" viewBox="-100 -100 200 200" aria-hidden>
-        {Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0L-13 -100H13z" fill="#fff" transform={`rotate(${i * 30})`} />)}
-      </svg>
+    <div className="win" data-testid="win" data-prize={prize.kind} data-landed={landed ? '' : undefined}>
       <div className="win-card">
         <div className="podium">
           <Cheer kind={friend} />
-          <div className="prize" data-sticker={theme.stickers.indexOf(sticker) + 1} data-rim={gold ? 'gold' : 'white'}><StickerBadge sticker={sticker} gold={gold} /></div>
-          <Cheer kind={other} late />
+          <div className="prize-spot">
+            <svg className={landed ? 'rays out' : 'rays'} viewBox="-100 -100 200 200" aria-hidden>
+              {Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0L-13 -100H13z" transform={`rotate(${i * 30})`} />)}
+            </svg>
+            <div className="prize" ref={box}>
+              {prize.kind === 'sticker' ? (
+                <div className={still ? 'happy-wiggle' : landed ? 'float' : ''} data-sticker={prize.n} data-set={trail} data-new={prize.fresh ? '' : undefined}>
+                  <StickerBadge sticker={theme.stickers[trail][prize.n - 1]!} />
+                </div>
+              ) : (
+                <div className="float" data-new-look={prize.kind === 'look' ? prize.look : undefined}>
+                  {landed ? <Shown theme={theme} trail={trail} look={prize.look} /> : <GiftBox />}
+                </div>
+              )}
+            </div>
+          </div>
+          {dancers.map((kind, i) => <Cheer key={kind} kind={kind} late={i % 2 === 0} />)}
         </div>
         <div className="win-buttons">
-          <GuardedButton ready={ready} testId="replay" label="Play again" className="small" onPress={onReplay}><ReplayIcon /></GuardedButton>
-          <GuardedButton ready={ready} testId="next" label="Next" className="next" onPress={onNext}><NextIcon /></GuardedButton>
+          {ready && (
+            <>
+              <RoundButton testId="replay" label="Play again" className="small" onPress={onReplay}><ReplayIcon /></RoundButton>
+              <RoundButton testId="next" label="Next" className="next" onPress={onNext}><NextIcon /></RoundButton>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -45,29 +106,27 @@ export function Win({ theme, sticker, gold, friend, onNext, onReplay }: WinProps
 }
 
 const Cheer = ({ kind, late = false }: { kind: FriendKind; late?: boolean }) => (
-  <svg className={late ? 'friend late' : 'friend'} viewBox="-42 -100 84 102" aria-hidden><Friend kind={kind} /></svg>
+  <svg className={late ? 'friend late' : 'friend'} viewBox="-42 -112 84 116" aria-hidden>
+    <ellipse className="friend-shadow" cx={0} cy={0} rx={26} ry={5} fill="#16305a" opacity={0.2} /><g className="jumper"><Friend kind={kind} hat="party" /></g>
+  </svg>
 );
 
-type GuardedProps = { ready: boolean; testId: string; label: string; className: string; onPress: () => void; children: ReactNode };
+/** The vehicle in its new look, on a gold plate. */
+const Shown = ({ theme, trail, look }: { theme: Theme; trail: Trail; look: number }) => (
+  <svg className="badge reveal" viewBox="0 0 120 120" aria-hidden>
+    <circle cx={60} cy={63} r={56} fill="#1c2f5c" opacity={0.18} /><circle cx={60} cy={60} r={57} fill="url(#gold)" /><circle cx={60} cy={60} r={49} fill="#fff8dc" />
+    <g transform="translate(15 23) scale(.9)"><theme.Vehicle facing="right" load={2} look={theme.looks[look]!} driver={trail} /></g>
+    <Star x={18} y={24} r={8} color="#ffc93d" /><Star x={104} y={30} r={6} color="#ff6fa3" /><Star x={100} y={98} r={8} color="#5cc6f8" />
+  </svg>
+);
 
-/** Acts only on a press that began on it after the guard time. A key press has no pointer, so it needs only the time. */
-function GuardedButton({ ready, testId, label, className, onPress, children }: GuardedProps) {
-  const pressed = useRef(false);
+export const GiftBox = ({ awake = true }: { awake?: boolean }) => {
+  const [box, lid, bow] = awake ? ['#ff6fa3', '#ff8fb8', '#ffe27a'] : ['#98a6c4', '#a7b3cd', '#dbe2f0'];
   return (
-    <button
-      type="button"
-      className={`round ${className}`}
-      data-testid={testId}
-      aria-label={label}
-      disabled={!ready}
-      onPointerDown={() => (pressed.current = ready)}
-      onClick={(e) => {
-        if (!ready || (e.detail > 0 && !pressed.current)) return;
-        play('pop');
-        onPress();
-      }}
-    >
-      {children}
-    </button>
+    <svg className="badge" viewBox="0 0 120 120" aria-hidden>
+      <ellipse cx={60} cy={108} rx={44} ry={8} fill="#1c2f5c" opacity={0.2} />
+      <rect x={20} y={52} width={80} height={56} rx={9} fill={box} /><path d="M53 52h14v56H53z" fill={bow} />
+      <g className="lid"><rect x={13} y={36} width={94} height={24} rx={9} fill={lid} /><path d="M53 36h14v24H53z" fill={bow} /><path d="M60 36Q28 34 33 16T60 36Q92 34 87 16T60 36z" fill="none" stroke={bow} strokeWidth={9} strokeLinejoin="round" /></g>
+    </svg>
   );
-}
+};

@@ -24,6 +24,10 @@ html, body {
   touch-action: manipulation;
 }
 
+/* The old screen, zooming away over the new one. It never takes a touch. */
+.old-screen { position: absolute; inset: 0; height: 100dvh; z-index: 2; overflow: hidden; pointer-events: none; }
+.old-screen * { animation-play-state: paused !important; pointer-events: none !important; }
+
 #root { position: absolute; inset: 0; height: 100dvh; overflow: hidden; }
 
 button {
@@ -97,10 +101,15 @@ svg { display: block; }
 @keyframes bob { 50% { transform: translateY(-7%); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
 @keyframes drift-a { 50% { transform: translateX(26px); } }
+@keyframes wave-left { 50% { transform: rotate(-24deg); } }
 @keyframes wave-arm { 50% { transform: rotate(24deg); } }
 
+/* A stop or a sticker that is not ready yet shakes its head. */
+.locked-wobble { animation: locked-wobble 700ms ease-in-out; }
+@keyframes locked-wobble { 12% { transform: translateX(-14%) rotate(-10deg); } 30% { transform: translateX(13%) rotate(9deg); } 48% { transform: translateX(-10%) rotate(-7deg); } 66% { transform: translateX(7%) rotate(5deg); } 84% { transform: translateX(-3%) rotate(-2deg); } }
 .wiggle { animation: wiggle 520ms ease-in-out; }
 .blink { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
 .wave { transform-box: fill-box; transform-origin: 0% 100%; animation: wave-arm 480ms ease-in-out infinite; }
+.wave.left-arm { transform-origin: 100% 100%; animation-direction: reverse; animation-name: wave-left; }
 .cloud-a { animation: drift-a 17s ease-in-out infinite; }
 .cloud-b { animation: drift-a 23s ease-in-out infinite reverse; }

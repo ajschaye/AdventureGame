@@ -87,4 +87,41 @@ export const SOUNDS: Readonly<Record<SoundName, Sound>> = {
     noise(out, { at: at + 0.02, dur: 0.22, gain: 0.1, filter: 'bandpass', freq: 1200, slide: 600 });
   },
   bell: (out, at) => [0, 0.3].forEach((t) => { mallet(out, at + t, pitch(88), 0.18, 0.9); tone(out, { at: at + t, freq: pitch(95), dur: 0.5, gain: 0.05 }); }),
+  peek: (out, at) => [0, 0.09, 0.2, 0.27].forEach((t, i) => tone(out, { at: at + t, freq: 900 + (i % 2) * 260, slide: 1300 + (i % 2) * 200, dur: 0.07, gain: 0.13, type: 'triangle' })),
+  hydrant: (out, at) => {
+    tone(out, { at, freq: 520, slide: 300, dur: 0.09, gain: 0.2, type: 'square', attack: 0.004 });
+    noise(out, { at: at + 0.06, dur: 0.75, gain: 0.2, filter: 'bandpass', freq: 1400, slide: 3000, q: 0.6, attack: 0.05 });
+  },
+  crab: (out, at) => [0, 0.08, 0.16, 0.3, 0.38, 0.46].forEach((t, i) => tone(out, { at: at + t, freq: i % 2 ? 1250 : 980, slide: 700, dur: 0.045, gain: 0.17, type: 'square', attack: 0.002 })),
+  turtle: (out, at) => {
+    tone(out, { at, freq: 420, slide: 150, dur: 0.2, gain: 0.22, type: 'sine' });
+    tone(out, { at: at + 0.5, freq: 180, slide: 460, dur: 0.2, gain: 0.18, type: 'sine' });
+  },
+  octopus: (out, at) => [0, 0.13, 0.26].forEach((t, i) => tone(out, { at: at + t, freq: 180 + i * 60, slide: 420 + i * 90, dur: 0.14, gain: 0.2, type: 'sine' })),
+  whoosh: (out, at) => {
+    noise(out, { at, dur: 0.45, gain: 0.17, filter: 'bandpass', freq: 400, slide: 2200, q: 0.9, attack: 0.12 });
+    tone(out, { at, freq: 220, slide: 660, dur: 0.4, gain: 0.09, type: 'triangle' });
+  },
+  gulp: (out, at) => {
+    tone(out, { at, freq: 420, slide: 110, dur: 0.24, gain: 0.3, type: 'sine' });
+    [0.26, 0.34, 0.44].forEach((t, i) => tone(out, { at: at + t, freq: 300 + i * 120, slide: 640 + i * 160, dur: 0.08, gain: 0.12, type: 'sine' }));
+  },
+  call: (out, at) => [84, 88, 91, 96].forEach((n, i) => mallet(out, at + i * 0.09, pitch(n), 0.13, 0.4)),
+  burst: (out, at) => {
+    noise(out, { at, dur: 0.18, gain: 0.26, filter: 'bandpass', freq: 1500, slide: 500, q: 0.6, attack: 0.002 });
+    [72, 76, 79, 84, 88, 91].forEach((n, i) => mallet(out, at + 0.04 + i * 0.055, pitch(n), 0.2, 0.7));
+  },
+  parade: (out, at) => {
+    const tune = [72, 72, 76, 79, 79, 76, 72, 74, 74, 77, 81, 81, 79, 84];
+    tune.forEach((n, i) => {
+      mallet(out, at + i * 0.24, pitch(n), 0.22, 0.4);
+      noise(out, { at: at + i * 0.24, dur: 0.06, gain: i % 2 ? 0.05 : 0.11, filter: 'highpass', freq: 3200, attack: 0.002 });
+      if (i % 2 === 0) tone(out, { at: at + i * 0.24, freq: pitch(48), slide: pitch(43), dur: 0.14, gain: 0.2, type: 'triangle' });
+    });
+    claps(out, at + 3.2, 16, 0.08);
+  },
+  stick: (out, at) => {
+    tone(out, { at, freq: 260, slide: 620, dur: 0.07, gain: 0.24, type: 'sine', attack: 0.003 });
+    mallet(out, at + 0.06, pitch(84), 0.14, 0.3);
+  },
 };

@@ -1,31 +1,33 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { go, newSurprise, type Address } from '../address.ts';
+import type { Address } from '../address.ts';
 import { duckMusic, play, speak } from '../audio/audio.ts';
-import { getLevel, getSurprise, LEVELS } from '../engine/levels.ts';
-import { distance, xOf, yOf } from '../engine/grid.ts';
+import { distance } from '../engine/grid.ts';
+import { getLevel, getSurprise } from '../engine/levels.ts';
 import { hintCells } from '../engine/solve.ts';
-import type { Cell, Level, State } from '../engine/types.ts';
+import type { Cell, Level, Obstruction, State } from '../engine/types.ts';
 import { listenToKeys } from '../input/keys.ts';
 import { listenToPointer } from '../input/pointer.ts';
-import { updateSave, withWin } from '../save.ts';
+import { planJourney } from '../journey.ts';
+import { getSave, lookOf, nextLook, updateSave, winsOf, withPresent, withWin } from '../save.ts';
 import { frameClock } from '../session/clock.ts';
 import { ARRIVE_MS, PACES, Session, type SessionEvent } from '../session/session.ts';
 import { THEMES } from '../themes/index.tsx';
 import { thingOf, type Thing } from '../themes/types.ts';
-import { Board } from '../view/Board.tsx';
+import { Board, MomentSky } from '../view/Board.tsx';
 import { RoundButton, SoundButton } from '../view/controls.tsx';
 import { HomeIcon } from '../view/Icons.tsx';
 import { cellAt, dirFromScreen, dirToScreen, toScreen } from '../view/layout.ts';
 import { Particles, reducedMotion } from '../view/particles.ts';
-import { useStage } from '../view/useStage.ts';
+import { travel, type Point } from '../view/travel.ts';
+import { useStage, type Stage } from '../view/useStage.ts';
 import { Slots } from './Slots.tsx';
-import { Win } from './Win.tsx';
+import { Win, type Prize } from './Win.tsx';
 
 export type PlayAddress = Extract<Address, { screen: 'play' | 'surprise' }>;
 
 const AHEAD = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] } as const;
 
-/** Levels that open with a hand showing where to tap. */
+/** Levels with a hand that shows what to tap, until the first delivery. */
 const TAUGHT = { little: [1, 3], big: [1] } as const;
 
 /** A level. A new address or a replay starts a new visit, so nothing carries over from the last one. */
@@ -38,7 +40,10 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   const { world, trail } = address;
   const theme = THEMES[world];
   const number = address.screen === 'play' ? address.level : null;
-  const [level] = useState(() => (address.screen === 'play' ? getLevel(world, trail, address.level) : getSurprise(trail, address.seed)));
+  const [level] = useState(() => (address.screen === 'play' ? getLevel(world, trail, address.level) : getSurprise(trail, address.seed, nextLook(getSave(), world) === null)));
+  // A present changes the look at the moment of the win, but the child sees it only when the present opens.
+  const [look] = useState(() => lookOf(getSave(), world));
+  const [prize, setPrize] = useState<Prize | null>(null);
   const [session] = useState(() => new Session(level, PACES[trail], frameClock));
   const view = useSyncExternalStore(session.subscribe, session.getView);
 
@@ -88,6 +93,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       vehicle,
       nearVehicle: (c) => distance(level, c, vehicle()) <= 1,
       steer: (c) => session.steer(c),
+      follow: (c) => session.follow(c),
       swipe: (dir) => session.press(dirFromScreen(turned(), dir)),
       stop: () => session.clearInput(),
       tapVehicle: () => {
@@ -110,8 +116,8 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     () =>
       session.on((event) => {
         // Saved as soon as it is won, so leaving during the last spray keeps the sticker.
-        if (event.type === 'won' && number !== null) updateSave((s) => withWin(s, world, trail, number));
-        const thing = bumpedThing(event, level);
+        if (event.type === 'won') win();
+        const thing = touchedThing(event, level);
         playEvent(event, session.getView().game, thing);
         fly(event);
       }),
@@ -119,23 +125,40 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     [session],
   );
 
-  function bumpedThing(event: SessionEvent, { pieces }: Level): Thing | null {
-    if (event.type !== 'bumped') return null;
-    if (event.into.kind === 'patrol') return theme.patrol;
-    if (event.into.kind !== 'piece') return null;
-    return thingOf(theme, pieces[event.into.index]!);
+  function win() {
+    const save = getSave();
+    if (number !== null) {
+      setPrize({ kind: 'sticker', n: number, fresh: !winsOf(save, world, trail).includes(number) });
+      return updateSave((s) => withWin(s, world, trail, number));
+    }
+    const found = nextLook(save, world);
+    setPrize(found === null ? { kind: 'party', look } : { kind: 'look', look: found });
+    updateSave((s) => withPresent(s, world));
+  }
+
+  function touchedThing(event: SessionEvent, { pieces }: Level): Thing | null {
+    if (event.type !== 'bumped' && event.type !== 'played') return null;
+    const into: Obstruction = event.into;
+    if (into.kind === 'patrol') return theme.patrol;
+    return into.kind === 'piece' ? thingOf(theme, pieces[into.index]!) : null;
   }
 
   function playEvent(event: SessionEvent, game: State, thing: Thing | null) {
     switch (event.type) {
       case 'moved':
-        return play(theme.sounds.step);
+        return play(event.via === null ? theme.sounds.step : theme.sounds.link);
       case 'bumped':
         play('edge');
         if (thing) play(thing.sound, { delay: 0.05 });
         else if (event.into.kind === 'target') play('happy', { delay: 0.05 });
         else if (event.into.kind === 'gate') play('no', { delay: 0.05 });
         return;
+      case 'played':
+        return play(thing?.sound ?? 'happy');
+      case 'called':
+        return play('call', { delay: 0.25 });
+      case 'emerged':
+        return play('whoosh');
       case 'needsPower':
         return play('need');
       case 'pickedUp':
@@ -149,7 +172,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
         return play('happy');
       case 'winShown':
         duckMusic(true);
-        speak(theme.lines.win[(number ?? level.start) % theme.lines.win.length]!);
+        speak(number === null ? theme.lines.present : theme.lines.win[number % theme.lines.win.length]!);
         return play('win');
     }
   }
@@ -159,16 +182,24 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     const now = latest.current;
     if (!air || !now) return;
     const size = now.layout.cell;
-    const centre = (cell: Cell, lift = 0.5) => {
-      const { x, y } = toScreen(now.layout, cell);
-      return { x: now.left + now.layout.left + (x + 0.5) * size, y: now.top + now.layout.top + (y + lift) * size };
-    };
+    const centre = (cell: Cell, lift = 0.5) => centreOf(now, cell, lift);
     const { game } = session.getView();
     switch (event.type) {
       case 'moved': {
         const { x, y } = centre(event.from, 0.76);
         return air[theme.particles.trail](x, y, size);
       }
+      case 'emerged': {
+        const { x, y } = centre(event.cell);
+        return theme.particles.bump === 'splash' ? air.splash(x, y, size) : air.puff(x, y, size);
+      }
+      case 'played': {
+        if (event.into.kind !== 'target') return;
+        const { x, y } = middle(now, level.targets[event.into.index]!.cells);
+        return air.sparkle(x, y, size);
+      }
+      case 'called':
+        return air.comet(event.road.map((c) => centre(c)), size);
       case 'bumped': {
         const from = centre(game.vehicle);
         const [dx, dy] = AHEAD[dirToScreen(now.layout.turned, event.dir)];
@@ -177,13 +208,15 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       }
       case 'pickedUp':
       case 'gateOpened': {
-        const { x, y } = centre(event.type === 'pickedUp' ? event.cell : level.gate!);
+        const { x, y } = centre(event.type === 'pickedUp' ? event.cell : level.gates[event.gate]!.cell);
         return air.sparkle(x, y, size);
       }
       case 'arrived': {
-        const to = centre(event.target, 0.35);
-        air.stream(theme.particles.stream, centre(game.vehicle, 0.35), to, size, ARRIVE_MS * 0.7);
-        if (theme.particles.steam) air.steam(to.x, to.y, size, ARRIVE_MS);
+        const { cells } = level.targets[event.target]!;
+        const to = middle(now, cells, 0.35);
+        const wide = size * (cells.length > 1 ? 1.8 : 1);
+        air.stream(theme.particles.stream, centre(game.vehicle, 0.35), to, wide, ARRIVE_MS * 0.7);
+        if (theme.particles.steam) air.steam(to.x, to.y, wide, ARRIVE_MS);
         return;
       }
       case 'winShown':
@@ -192,19 +225,29 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     }
   }
 
+  const { game } = view;
   const hand = useMemo(() => {
     const taught: readonly number[] = TAUGHT[trail];
-    if (number === null || !taught.includes(number)) return null;
-    return firstCorner(level, session.getView().game);
-  }, [level, session, trail, number]);
+    if (number === null || !taught.includes(number) || game.given.some((n) => n > 0)) return null;
+    // The next thing worth a tap: what to fetch, and then where to bring it.
+    return hintCells(game).at(-1) ?? null;
+  }, [game, trail, number]);
 
-  const next = (): Address => {
-    if (number === null) return newSurprise(world, trail);
-    return number < LEVELS ? { screen: 'play', world, trail, level: number + 1 } : { screen: 'trail', world, trail };
+  function onNext(button: Point) {
+    if (number !== null) planJourney({ world, trail, from: number });
+    travel({ screen: 'trail', world, trail }, 'out', button);
+  }
+
+  const lastTarget = (): Point => {
+    const now = latest.current;
+    const box = worldRef.current?.getBoundingClientRect();
+    if (!now || !box) return { x: 0, y: 0 };
+    const { x, y } = middle(now, level.targets.at(-1)!.cells);
+    return { x: box.x + x, y: box.y + y };
   };
 
   return (
-    <div className={`play ${world}`} data-testid="play">
+    <div className={`play ${world} ${level.moment}`} data-testid="play">
       <div className="world" ref={worldRef}>
         {stage && (
           <>
@@ -225,24 +268,28 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
               theme={theme}
               layout={stage.layout}
               stepMs={PACES[trail].stepMs}
-              hand={view.moves === 0 ? hand : null}
+              hand={view.status === 'playing' && !view.flowing && view.hint.length === 0 ? hand : null}
+              look={look}
+              driver={trail}
             />
           )}
         </div>
+        <MomentSky level={level} over={game.won} />
       </div>
       <canvas className="air" ref={canvasRef} aria-hidden />
       <div className="hud">
-        <RoundButton testId="home" label="Back to the trail" onPress={() => go({ screen: 'trail', world, trail })}><HomeIcon /></RoundButton>
+        <RoundButton testId="home" label="Back to the trail" onPress={(at) => travel({ screen: 'trail', world, trail }, 'out', at)}><HomeIcon /></RoundButton>
         <Slots game={view.game} theme={theme} />
         <SoundButton />
       </div>
-      {view.status === 'won' && (
+      {view.status === 'won' && prize && (
         <Win
           theme={theme}
-          sticker={theme.stickers[((number ?? level.start) - 1) % theme.stickers.length]!}
-          gold={trail === 'big'}
+          trail={trail}
+          prize={prize}
           friend={theme.friends[(number ?? level.start) % theme.friends.length]!}
-          onNext={() => go(next())}
+          from={lastTarget()}
+          onNext={onNext}
           onReplay={onReplay}
         />
       )}
@@ -250,15 +297,15 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   );
 }
 
-/** The end of the first straight run on the way to the next useful thing: one tap there works. */
-function firstCorner(level: Level, game: State): Cell {
-  const cells = hintCells(game, 6);
-  const from = game.vehicle;
-  const straight = (c: Cell) => xOf(level, c) === xOf(level, from) || yOf(level, c) === yOf(level, from);
-  let end = cells[0] ?? from;
-  for (const c of cells) {
-    if (!straight(c)) break;
-    end = c;
-  }
-  return end;
+/** The middle of a cell, in CSS pixels from the world's top left corner. */
+function centreOf(stage: Stage, cell: Cell, lift = 0.5): Point {
+  const { layout } = stage;
+  const { x, y } = toScreen(layout, cell);
+  return { x: stage.left + layout.left + (x + 0.5) * layout.cell, y: stage.top + layout.top + (y + lift) * layout.cell };
+}
+
+function middle(stage: Stage, cells: readonly Cell[], lift = 0.5): Point {
+  const points = cells.map((c) => centreOf(stage, c, lift));
+  const mean = (pick: (p: Point) => number) => points.reduce((sum, p) => sum + pick(p), 0) / points.length;
+  return { x: mean((p) => p.x), y: mean((p) => p.y) };
 }

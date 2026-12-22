@@ -1,4 +1,4 @@
-import type { Cell, Dir } from './types.ts';
+import type { Cell, Dir, Link } from './types.ts';
 
 export const DIRS: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
@@ -31,14 +31,30 @@ export function distance(size: Size, a: Cell, b: Cell): number {
   return Math.abs(xOf(size, a) - xOf(size, b)) + Math.abs(yOf(size, a) - yOf(size, b));
 }
 
-/** Every cell reachable from `from` through cells that `open` accepts. */
-export function flood(size: Size, from: Cell, open: (cell: Cell) => boolean): Set<Cell> {
+type Linked = Size & { readonly link: Link | null };
+
+/** Where a move ends: the next cell, or the far end when that cell is linked. */
+export const landing = ({ link }: Pick<Linked, 'link'>, into: Cell): Cell =>
+  link === null ? into : into === link[0] ? link[1] : into === link[1] ? link[0] : into;
+
+/** Every cell the vehicle can stand on, from `from`, moving only into cells that `open` accepts. */
+export function flood(board: Linked, from: Cell, open: (cell: Cell) => boolean): Set<Cell> {
   const seen = new Set([from]);
   // A Set visits items added while it is being read, so this is the whole search.
   for (const cell of seen) {
-    for (const next of neighbours(size, cell)) if (open(next)) seen.add(next);
+    for (const next of neighbours(board, cell)) if (open(next)) seen.add(landing(board, next));
   }
   return seen;
 }
 
 export const square = ({ w }: Size, cell: Cell): Cell[] => [cell, cell + 1, cell + w, cell + w + 1];
+
+/**
+ * The cells that tall art covers: the one above on the screen, both as the board is and when the view turns it a
+ * quarter. Nothing a child has to find may stand there.
+ */
+export function shaded(size: Size, cells: readonly Cell[]): Cell[] {
+  return cells
+    .flatMap((c) => [step(size, c, 'up'), step(size, c, 'left')])
+    .filter((c): c is Cell => c !== null && !cells.includes(c));
+}

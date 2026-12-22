@@ -49,6 +49,7 @@ export class Particles {
 
   dispose(): void {
     cancelAnimationFrame(this.frame);
+    // One list of ids serves both kinds of timer.
     for (const t of this.timers) clearInterval(t);
     this.timers.clear();
     this.live = [];
@@ -124,12 +125,39 @@ export class Particles {
     });
   }
 
+  /** Two big bursts from the bottom corners, and then a shower. */
   confetti(width: number, height: number, ms: number): void {
-    this.during(ms, 90, () => {
-      for (let i = 0; i < 3; i++) {
-        this.add({ shape: 'paper', color: any(COLORS), x: between(0, width), y: -12, vx: between(-30, 30), vy: between(120, 230), fall: 30, size: between(6, 11), turn: between(0, 6), spin: between(-7, 7), life: height / 170, alpha: 1 });
+    const paper = { shape: 'paper' as const, alpha: 1 };
+    for (const side of [0, 1]) {
+      for (let i = 0; i < 26; i++) {
+        this.add({ ...paper, color: any(COLORS), x: side * width, y: height * 0.8, vx: (side ? -1 : 1) * between(0.15, 0.95) * width, vy: -between(0.7, 1.55) * height, fall: height * 1.25, drag: 0.7, size: between(12, 21), turn: between(0, 6), spin: between(-8, 8), life: 2.4 });
+      }
+    }
+    this.during(ms, 80, () => {
+      for (let i = 0; i < 2; i++) {
+        this.add({ ...paper, color: any(COLORS), x: between(0, width), y: -16, vx: between(-40, 40), vy: between(130, 240), fall: 30, size: between(11, 20), turn: between(0, 6), spin: between(-7, 7), life: height / 190 });
       }
     });
+  }
+
+  /** A spark that runs along a road and bursts at the end. */
+  comet(road: readonly { x: number; y: number }[], size: number): void {
+    const total = 260 + road.length * 70;
+    let last = 0;
+    this.during(total, 16, (done) => {
+      for (; last < done; last += 0.02) {
+        const at = last * (road.length - 1);
+        const [a, b] = [road[Math.floor(at)]!, road[Math.min(road.length - 1, Math.floor(at) + 1)]!];
+        const k = at % 1;
+        this.add({ shape: 'star', color: any(['#fff3a0', '#ffd257', '#ffffff']), x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, vx: between(-14, 14), vy: between(-14, 14), size: size * between(0.09, 0.17), spin: 5, life: 0.5, alpha: 1 });
+      }
+    });
+    const end = road.at(-1)!;
+    const id = window.setTimeout(() => {
+      this.timers.delete(id);
+      this.sparkle(end.x, end.y, size * 1.3);
+    }, total);
+    this.timers.add(id);
   }
 
   fireworks(width: number, height: number, ms: number): void {

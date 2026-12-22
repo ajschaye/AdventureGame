@@ -10,7 +10,7 @@ const LINEAR: Readonly<Record<string, readonly [string, string]>> = {
   stone: ['#c6cfe2', '#8391b2'], shark: ['#9db9dc', '#5a7eae'], hull: ['#ff8a70', '#e34a55'], wood: ['#dba06a', '#a96a3f'],
   sail: ['#ffffff', '#ffe5cf'], coco: ['#a8704a', '#6d4029'], flameOut: ['#ffb02e', '#f4452f'], flameIn: ['#fff3a0', '#ffb52e'],
   wallA: ['#fff2d8', '#f8d9a8'], wallB: ['#ffe0dc', '#ffb7b5'], wallC: ['#dff3ff', '#a9d8f8'], wallD: ['#ece2ff', '#c8b2f7'],
-  gold: ['#fff0a0', '#f5a81c'], clam: ['#d9b8ff', '#8f62e0'], skin: ['#ffd9b0', '#f3b17e'], green: ['#8ff0a0', '#27b35f'],
+  gold: ['#fff0a0', '#f5a81c'], clam: ['#d9b8ff', '#8f62e0'], green: ['#8ff0a0', '#27b35f'],
 };
 
 const RADIAL: Readonly<Record<string, readonly [string, string, string]>> = {
@@ -36,6 +36,10 @@ export function Defs({ children }: { children: ReactNode }) {
             <stop offset="1" stopColor={c} />
           </radialGradient>
         ))}
+        <linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0.25">
+          {['#ff6b6b', '#ffa63d', '#ffdf4d', '#57cf7a', '#45b2f5', '#a077ee'].map((c, i) => <stop key={c} offset={i / 5} stopColor={c} />)}
+        </linearGradient>
+        <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff3b0" stopOpacity="0.75" /><stop offset="1" stopColor="#fff3b0" stopOpacity="0" /></linearGradient>
         {children}
       </defs>
     </svg>
@@ -85,74 +89,6 @@ export function Smile({ x, y, w = 10, open = false, color = '#2c2f52' }: { x: nu
     <path d={`M${x - w / 2} ${y}h${w}q0 ${w * 0.8} ${-w / 2} ${w * 0.8}t${-w / 2} ${-w * 0.8}z`} fill="#8b2140" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
   ) : (
     <path d={`M${x - w / 2} ${y}q${w / 2} ${w * 0.6} ${w} 0`} fill="none" stroke={color} strokeWidth={2.6} strokeLinecap="round" />
-  );
-}
-
-export const FRIENDS = ['cat', 'dog', 'bunny', 'bear', 'turtle', 'monkey', 'parrot', 'crab'] as const;
-export type FriendKind = (typeof FRIENDS)[number];
-
-const COATS: Readonly<Record<FriendKind, readonly [string, string, string]>> = {
-  cat: ['#ffb866', '#fff1dc', '#5b8def'], dog: ['#c98a5c', '#fff1dc', '#ef5f6b'], bunny: ['#f4ecff', '#ffc2d8', '#8b6be8'],
-  bear: ['#a87350', '#f3d3ae', '#3fb585'], turtle: ['#8fdc7b', '#d9f7b5', '#2f9c78'], monkey: ['#a8714b', '#ffdcb4', '#ffb52e'],
-  parrot: ['#ff6b5e', '#ffe27a', '#2f95ee'], crab: ['#ff7a5c', '#ffb49a', '#e0414b'],
-};
-
-/** A friend from the waist up, about 60 wide and 74 tall, with 0,0 at the bottom middle. */
-export function Friend({ kind }: { kind: FriendKind }) {
-  const [coat, pale, shirt] = COATS[kind];
-  const ear = (side: 1 | -1) => {
-    const x = side * 15;
-    switch (kind) {
-      case 'cat':
-        return <path d={`M${x - 9} -58l${side * 5 + 4} -19 ${side * 3 + 8} 21z`} fill={coat} />;
-      case 'dog':
-        return <ellipse cx={side * 21} cy={-46} rx={7} ry={14} fill="#8f5937" transform={`rotate(${side * -14} ${side * 21} -46)`} />;
-      case 'bunny':
-        return (
-          <g transform={`rotate(${side * 9} ${x} -60)`}>
-            <ellipse cx={side * 9} cy={-76} rx={6.5} ry={19} fill={coat} />
-            <ellipse cx={side * 9} cy={-75} rx={3} ry={13} fill={pale} />
-          </g>
-        );
-      case 'bear':
-      case 'monkey':
-        return (
-          <g>
-            <circle cx={side * (kind === 'bear' ? 17 : 23)} cy={kind === 'bear' ? -64 : -48} r={8.5} fill={coat} />
-            <circle cx={side * (kind === 'bear' ? 17 : 23)} cy={kind === 'bear' ? -64 : -48} r={4.5} fill={pale} />
-          </g>
-        );
-      default:
-        return null;
-    }
-  };
-  const arm = <path d="M17 -18q13 -4 15 -20" stroke={kind === 'parrot' ? shirt : coat} strokeWidth={9} strokeLinecap="round" fill="none" />;
-  return (
-    <g>
-      <g className="wave">
-        {arm}
-        {kind === 'crab' && <path d="M32 -38q-12 -8 -4 -20l5 10 7 -9q8 12 -8 19z" fill={coat} />}
-      </g>
-      <path d="M-17 0q-4 -28 17 -28t17 28z" fill={shirt} />
-      <path d="M-7 0q-2 -18 7 -18t7 18z" fill={pale} opacity={0.75} />
-      {ear(-1)}
-      {ear(1)}
-      <ellipse cx={0} cy={-47} rx={23} ry={20.5} fill={coat} />
-      <ellipse cx={-7} cy={-57} rx={10} ry={5} fill="#fff" opacity={0.25} />
-      {kind === 'parrot' ? (
-        <path d="M-8 -43q8 -9 16 0l-8 11z" fill="#ffc23d" />
-      ) : (
-        <>
-          <ellipse cx={0} cy={-39} rx={12} ry={9} fill={pale} />
-          {kind !== 'crab' && kind !== 'turtle' && <ellipse cx={0} cy={-43} rx={3.4} ry={2.4} fill="#4a3550" />}
-          <Smile x={0} y={-39} w={9} open />
-        </>
-      )}
-      {kind === 'parrot' && <path d="M-4 -66q-4 -14 -12 -15M0 -67q0 -14 2 -19M4 -66q6 -10 13 -10" stroke="#ffc23d" strokeWidth={4} strokeLinecap="round" fill="none" />}
-      <Eyes x={0} y={-52} r={5.4} gap={18} />
-      <circle cx={-16} cy={-42} r={3.6} fill="#ff8fa3" opacity={0.6} />
-      <circle cx={16} cy={-42} r={3.6} fill="#ff8fa3" opacity={0.6} />
-    </g>
   );
 }
 

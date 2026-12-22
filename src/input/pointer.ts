@@ -5,7 +5,10 @@ export type PointerGame = {
   vehicle(): Cell;
   /** True when a press on this cell is on the vehicle or right beside it. */
   nearVehicle(cell: Cell): boolean;
+  /** A tap or a press on a cell. */
   steer(cell: Cell): void;
+  /** The finger moved on to another cell. */
+  follow(cell: Cell): void;
   /** One step in a screen direction. */
   swipe(dir: Dir): void;
   tapVehicle(): void;
@@ -38,11 +41,13 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
   let timer = 0;
 
   const drag = (p: Press) => {
+    const first = !p.dragging && !p.travelled;
     p.dragging = true;
     const cell = game.cellAt(p.now.x, p.now.y);
     if (cell === p.goal) return;
     p.goal = cell;
-    game.steer(cell);
+    if (first) game.steer(cell);
+    else game.follow(cell);
   };
 
   const down = (e: PointerEvent) => {

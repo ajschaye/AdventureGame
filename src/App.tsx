@@ -63,7 +63,7 @@ class Rescue extends Component<{ place: string; children: ReactNode }, { broken:
             else go({ screen: 'title' });
           }}
         >
-          <svg viewBox="0 -20 100 120" aria-hidden><Truck facing="down" load={0} /></svg>
+          <svg viewBox="0 -34 100 126" aria-hidden><Truck facing="down" load={0} look={{ name: 'red', paint: 'red', hat: 'helmet' }} driver="little" /></svg>
           <span><HomeIcon /></span>
         </button>
       </main>
