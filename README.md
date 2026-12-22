@@ -41,8 +41,13 @@ at the project's own address.
    link: { label: "Play", href: "/games/adventure-game" },
    ```
 
-The site reads each card's last commit date from GitHub, so a card needs a public repo. This repo is private: make it public
-before you add its card, or the site's build fails.
+The site reads each card's last commit date from GitHub, so the repo behind a card must stay public.
+
+### Publish your own fork
+
+Follow step 1 with your fork. The game then works at the root of your project's address, with nothing to change. To serve it
+under a different path, replace `/games/adventure-game` everywhere in `vercel.json`. For any other static host, run
+`npm run build` and upload `dist/`.
 
 ## How to play
 
