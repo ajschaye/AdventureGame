@@ -39,7 +39,7 @@ export function Board({ view, theme, layout, stepMs, hand, look, driver }: Board
   const style = { left: layout.left, top: layout.top, width: layout.cols * layout.cell, height: layout.rows * layout.cell, '--cell': `${layout.cell}px`, '--step': `${stepMs}ms` } as CSSProperties;
   return (
     <div
-      className={`board ${level.moment}`}
+      className="board"
       data-testid="board"
       data-status={view.status}
       data-power={game.power}
@@ -83,7 +83,7 @@ export function Board({ view, theme, layout, stepMs, hand, look, driver }: Board
         );
       })}
       {level.gates.map(({ cell }, i) => (
-        <Place key={cell} layout={layout} cell={cell} layer="piece" night={night}>
+        <Place key={cell} layout={layout} cell={cell} layer={night ? 'pickup' : 'piece'} night={night}>
           <Reacting id={reacting(`gate:${i}`)} act="shake">
             <div className={game.open[i] ? 'gate open' : 'gate'}><Art><theme.Gate upright={runsAcross(level, layout, cell)} pair={i} /></Art></div>
           </Reacting>
@@ -231,7 +231,7 @@ function VehicleSprite({ view, theme, layout, look, driver, night }: VehicleSpri
 
 /** Headlights, or the lantern at the front of the boat. */
 const Beam = ({ facing }: { facing: Dir }) => (
-  <g transform={`rotate(${{ right: 0, down: 90, left: 180, up: -90 }[facing]} 50 55)`}>
+  <g className="beam" transform={`rotate(${{ right: 0, down: 90, left: 180, up: -90 }[facing]} 50 55)`}>
     <path d="M86 50L215 4Q236 55 215 106L86 62z" fill="url(#beam)" />
   </g>
 );

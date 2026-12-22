@@ -247,7 +247,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
   };
 
   return (
-    <div className={`play ${world} ${level.moment}`} data-testid="play">
+    <div className={`play ${world}`} data-testid="play">
       <div className="world" ref={worldRef}>
         {stage && (
           <>

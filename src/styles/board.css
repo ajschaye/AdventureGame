@@ -199,15 +199,22 @@
 /* Moments. Night is one sheet of dark with a hole of light that travels with the vehicle. */
 .dark { transition: transform var(--step) cubic-bezier(0.3, 0.2, 0.35, 1); }
 .dark.passing { transition: transform 420ms ease-in-out; }
+/* Drawn at an eighth of its size and scaled up, so it stays a small picture in a tablet's memory. */
 .dark-sheet {
   position: absolute;
-  width: 320vmax;
-  height: 320vmax;
-  left: calc(50% - 160vmax);
-  top: calc(50% - 160vmax);
-  background: radial-gradient(circle, rgb(16 20 74 / 0) calc(var(--cell) * 0.8), rgb(16 20 74 / 0.66) calc(var(--cell) * 2.5));
+  width: 26vmax;
+  height: 26vmax;
+  left: calc(50% - 13vmax);
+  top: calc(50% - 13vmax);
+  transform: scale(8);
+  will-change: transform;
+  background: radial-gradient(circle, rgb(16 20 74 / 0) calc(var(--cell) * 0.1), rgb(16 20 74 / 0.66) calc(var(--cell) * 0.31));
   animation: fade-in 700ms ease-out;
+  transition: opacity 900ms;
 }
+/* Morning comes with the win. */
+[data-status='won'] .dark-sheet, [data-status='won'] .beam { opacity: 0; }
+[data-status='won'] .glowing::before { display: none; }
 .glowing::before {
   content: '';
   position: absolute;
@@ -217,7 +224,6 @@
   animation: lamp 1.8s ease-in-out infinite;
 }
 @keyframes lamp { 50% { transform: scale(1.12); } }
-.play.night .hud { z-index: 13; }
 
 .rain, .party-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .rain-tint { position: absolute; inset: 0; background: rgb(60 88 150 / 0.16); transition: opacity 900ms; }
@@ -232,7 +238,7 @@
 .drops-far { opacity: 0.3; background-size: 107px 160px; animation: rain-far 0.8s linear infinite; }
 @keyframes rain { to { transform: translate3d(-52px, 240px, 0); } }
 @keyframes rain-far { to { transform: translate3d(-35px, 160px, 0); } }
-.rainbow { position: absolute; left: 0; top: 0; width: 100%; height: 62%; opacity: 0; transition: opacity 1200ms 300ms; }
+.rainbow { position: absolute; left: 0; top: 0; width: 100%; height: 62%; opacity: 0; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); transition: opacity 1200ms 300ms; }
 .rain.over .rainbow { opacity: 0.75; }
 .rain.over .rain-tint, .rain.over .drops-far, .rain.over .drops-near { opacity: 0; }
 
@@ -267,16 +273,17 @@
 /* Winning. The saved scene stays bright, and everything stands in front of it. */
 .win { position: absolute; inset: 0; z-index: 10; display: grid; place-items: end center; padding-bottom: calc(var(--safe-bottom) + min(3vh, 26px)); }
 .win-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: min(2vh, 16px); width: 360px; max-width: 100%; }
-.podium { position: relative; display: flex; align-items: flex-end; justify-content: center; }
-.prize-spot { position: relative; z-index: 1; width: min(47vw, 34vh, 184px); aspect-ratio: 1; }
-.prize { position: absolute; inset: 0; }
+/* Only the buttons take a touch, whatever overlaps them. */
+.podium { position: relative; isolation: isolate; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.prize-spot { position: relative; width: min(47vw, 34vh, 184px); aspect-ratio: 1; }
+.prize { position: absolute; z-index: 1; inset: 0; }
 .prize > div { position: absolute; inset: 0; }
 .prize .float { animation: bob 2.2s ease-in-out infinite; }
 .happy-wiggle { animation: happy-wiggle 1.5s ease-in-out infinite; }
 @keyframes happy-wiggle { 0%, 60%, 100% { transform: none; } 12%, 36% { transform: rotate(-9deg) scale(1.05); } 24%, 48% { transform: rotate(9deg) scale(1.05); } }
 .reveal { animation: pop-in 420ms ease-out; }
 /* A pale burst behind the prize, so it stands out from any board. */
-.rays { position: absolute; inset: -34%; width: 168%; height: 168%; overflow: visible; fill: #fff; opacity: 0; }
+.rays { position: absolute; z-index: -1; inset: -34%; width: 168%; height: 168%; overflow: visible; fill: #fff; opacity: 0; }
 .rays.out { animation: rays-out 500ms ease-out both, spin 26s linear infinite; }
 @keyframes rays-out { from { opacity: 0; } to { opacity: 0.6; } }
 .friend { flex: none; width: min(27vw, 23vh, 104px); margin: 0 -8px; overflow: visible; animation: friend-in 480ms ease-out both; }
@@ -286,7 +293,7 @@
 .friend-shadow { transform-box: fill-box; transform-origin: center; animation: shadow 0.66s ease-in-out infinite; }
 .late .friend-shadow { animation-delay: -0.33s; }
 @keyframes shadow { 50% { transform: scale(0.68); } }
-.win-buttons { display: flex; align-items: center; justify-content: center; gap: 22px; height: 112px; }
+.win-buttons { position: relative; display: flex; align-items: center; justify-content: center; gap: 22px; height: 112px; }
 .win-buttons > .round { animation: pop-in 420ms ease-out; }
 .round.next { width: 104px; height: 104px; color: #fff; background: linear-gradient(#6be391, #22b55f); box-shadow: 0 7px 0 #16884a, 0 14px 26px rgb(10 40 80 / 0.35); }
 /* The button itself holds still, so it is easy to hit. Its arrow and a ring do the calling. */
@@ -298,6 +305,14 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes jump { 0%, 100% { transform: scale(1.05, 0.93); } 50% { transform: translateY(-18%) scale(0.97, 1.05); } }
 @keyframes call { 50% { transform: scale(1.09); } }
+@media (min-width: 700px) and (min-height: 600px) {
+  .win-card { width: 560px; }
+  .prize-spot { width: 260px; }
+  .friend { width: 154px; }
+  .win-buttons { height: 140px; }
+  .round.next { width: 128px; height: 128px; }
+  .round.small { width: 84px; height: 84px; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .win-buttons { height: 96px; }
   .round.next { width: 88px; height: 88px; }

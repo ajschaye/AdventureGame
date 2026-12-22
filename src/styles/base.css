@@ -26,7 +26,8 @@ html, body {
 
 /* The old screen, zooming away over the new one. It never takes a touch. */
 .old-screen { position: absolute; inset: 0; height: 100dvh; z-index: 2; overflow: hidden; pointer-events: none; }
-.old-screen * { animation-play-state: paused !important; pointer-events: none !important; }
+/* A copied animation would start again, so each one jumps to its end. */
+.old-screen * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; pointer-events: none !important; }
 
 #root { position: absolute; inset: 0; height: 100dvh; overflow: hidden; }
 

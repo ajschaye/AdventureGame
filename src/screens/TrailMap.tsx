@@ -78,11 +78,11 @@ function plant({ width, height, sky, stop, stops, road }: Map, kinds: Theme['roa
         stops.every((p) => far(p, spot) > size * 0.4 + stop * 0.52) &&
         homes.every((p) => far(p, spot) > size * 0.38 + stop * 0.36) &&
         placed.every((p) => far(p, spot) > (p.size + size) * 0.41);
-      // Where the next kind is too big, the first smaller one that fits goes in.
+      // Where the next kind is too big or has a twin close by, the first other one that fits goes in.
       for (let i = 0; i < kinds.length; i++) {
         const index = (placed.length + i) % kinds.length;
         const size = kinds[index]!.size * stop * 0.92;
-        if (!fits(size)) continue;
+        if (!fits(size) || placed.some((p) => p.index === index && far(p, spot) < stop * 2.1)) continue;
         placed.push({ ...spot, index, size });
         break;
       }

@@ -32,7 +32,12 @@ export function useStage(world: RefObject<HTMLElement | null>, stage: RefObject<
     const observer = new ResizeObserver(measure);
     observer.observe(world.current!);
     observer.observe(stage.current!);
-    return () => observer.disconnect();
+    // Safari can turn the screen and report no change to the observer until something else draws.
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [world, stage, level]);
   return fitted;
 }

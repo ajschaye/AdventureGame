@@ -354,7 +354,8 @@ export const WhaleEnd = () => (
     <ellipse cx={50} cy={84} rx={50} ry={11} fill="#0b5c8c" opacity={0.22} />
     <path d="M4 70Q-4 6 50 4Q104 6 96 70Q92 90 50 90T4 70z" fill="#4a86d8" /><path d="M10 40Q18 10 48 9" stroke="#fff" strokeWidth={5} strokeLinecap="round" fill="none" opacity={0.35} />
     <path d="M12 60Q12 34 50 34T88 60Q88 84 50 84T12 60z" fill="#8b2140" /><path d="M22 66Q30 54 50 54T78 66Q76 82 50 82T22 66z" fill="#ff8fa3" />
-    <path d="M14 53Q20 35 50 35T86 53Q80 45 74 44l-3 7 -6 -9 -5 8 -5 -9 -5 8 -5 -8 -5 9 -5 -8 -6 9 -3 -7Q20 45 14 53z" fill="#fff" />
+    <g fill="#fff"><rect x={33} y={36} width={13} height={12} rx={5} /><rect x={54} y={36} width={13} height={12} rx={5} /></g>
+    <path d="M10 60Q12 33 50 33T90 60" stroke="#9cc6f7" strokeWidth={6} strokeLinecap="round" fill="none" /><circle cx={13} cy={42} r={5} fill="#ff8fa3" opacity={0.7} /><circle cx={87} cy={42} r={5} fill="#ff8fa3" opacity={0.7} />
     <Eyes x={50} y={23} r={7} gap={50} /><circle cx={50} cy={8} r={3.6} fill="#2c5ea8" />
     <path d="M0 84q8 -8 16 0t17 0t17 0t17 0t17 0t16 0" stroke="#fff" strokeWidth={4.4} strokeLinecap="round" fill="none" opacity={0.9} />
   </g>
