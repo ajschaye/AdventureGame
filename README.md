@@ -9,6 +9,8 @@ It replaces two earlier games, [RescueAdventureGame](https://github.com/ajschaye
 
 ## Run it
 
+You need Node 22.12 or a later 22, any 24, or 26 and up.
+
 ```sh
 npm ci
 npm run dev
