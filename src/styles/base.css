@@ -1,0 +1,116 @@
+:root {
+  --ink: #3b4170;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  font-family: 'Fredoka Variable', ui-rounded, system-ui, sans-serif;
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #5cc8f5;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The old screen, zooming away over the new one. It never takes a touch. */
+.old-screen { position: absolute; inset: 0; height: 100dvh; z-index: 2; overflow: hidden; pointer-events: none; }
+/* A copied animation would start again, so each one jumps to its end. */
+.old-screen * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; pointer-events: none !important; }
+
+#root { position: absolute; inset: 0; height: 100dvh; overflow: hidden; }
+
+button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus { outline: none; }
+button:focus-visible { outline: 5px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 11px #3b4170; }
+
+svg { display: block; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+/* The round toy button used on every screen. */
+.round {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  color: #4a62d8;
+  background: linear-gradient(#fff, #e9f1ff);
+  box-shadow: 0 5px 0 #b9c9ec, 0 9px 16px rgb(20 50 100 / 0.25);
+  transition: transform 90ms, box-shadow 90ms;
+}
+.round:active { transform: translateY(4px); box-shadow: 0 1px 0 #b9c9ec, 0 3px 8px rgb(20 50 100 / 0.25); }
+.round .icon { width: 58%; height: 58%; pointer-events: none; }
+
+/* Screens: buttons run along the top in portrait and down the left side in landscape. */
+.screen { position: absolute; inset: 0; overflow: hidden; }
+.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.hud {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: calc(68px + var(--safe-top));
+  padding: var(--safe-top) calc(10px + var(--safe-right)) 4px calc(10px + var(--safe-left));
+  pointer-events: none;
+}
+.hud > button { pointer-events: auto; }
+
+@media (orientation: landscape) {
+  .hud {
+    right: auto;
+    bottom: 0;
+    flex-direction: column;
+    width: calc(76px + var(--safe-left));
+    height: auto;
+    padding: calc(10px + var(--safe-top)) 6px calc(14px + var(--safe-bottom)) calc(10px + var(--safe-left));
+  }
+}
+
+@keyframes pop-in { from { transform: scale(0); } 60% { transform: scale(1.18); } to { transform: scale(1); } }
+@keyframes wiggle { 20% { transform: rotate(-13deg) scale(1.06); } 45% { transform: rotate(11deg) scale(1.06); } 70% { transform: rotate(-6deg); } }
+@keyframes bob { 50% { transform: translateY(-7%); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes drift-a { 50% { transform: translateX(26px); } }
+@keyframes wave-left { 50% { transform: rotate(-24deg); } }
+@keyframes wave-arm { 50% { transform: rotate(24deg); } }
+
+/* A stop or a sticker that is not ready yet shakes its head. */
+.locked-wobble { animation: locked-wobble 700ms ease-in-out; }
+@keyframes locked-wobble { 12% { transform: translateX(-14%) rotate(-10deg); } 30% { transform: translateX(13%) rotate(9deg); } 48% { transform: translateX(-10%) rotate(-7deg); } 66% { transform: translateX(7%) rotate(5deg); } 84% { transform: translateX(-3%) rotate(-2deg); } }
+.wiggle { animation: wiggle 520ms ease-in-out; }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+.wave { transform-box: fill-box; transform-origin: 0% 100%; animation: wave-arm 480ms ease-in-out infinite; }
+.wave.left-arm { transform-origin: 100% 100%; animation-direction: reverse; animation-name: wave-left; }
+.cloud-a { animation: drift-a 17s ease-in-out infinite; }
+.cloud-b { animation: drift-a 23s ease-in-out infinite reverse; }

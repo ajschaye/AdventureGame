@@ -1,0 +1,337 @@
+.play, .world { position: absolute; inset: 0; overflow: hidden; }
+.play.town { background: #8bdc84; }
+.play.sea { background: #22a2df; }
+
+/* Takes every touch on the world, on the board and around it. */
+/* It is its own layer, so no sprite can stand in front of the buttons or the win screen. */
+.world, .stage, .board, .cell { touch-action: none; }
+.world { isolation: isolate; }
+
+.stage {
+  position: absolute;
+  top: calc(68px + var(--safe-top));
+  left: 0;
+  right: 0;
+  bottom: var(--safe-bottom);
+}
+@media (orientation: landscape) {
+  .stage { top: 0; left: calc(76px + var(--safe-left)); right: calc(4px + var(--safe-right)); }
+}
+
+.terrain { position: absolute; overflow: visible; pointer-events: none; }
+.weather, .air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+/* Above the win screen, so confetti falls in front of it. */
+.air { z-index: 11; }
+
+@keyframes drift-across { from { transform: translateX(-60vmax); } to { transform: translateX(130vmax); } }
+.drift { position: absolute; top: 24%; left: 0; width: 60vmax; animation: drift-across 46s linear infinite; }
+.drift.second { top: 62%; width: 44vmax; animation-duration: 63s; animation-delay: -30s; }
+
+@keyframes flow { to { transform: translate3d(160px, 0, 0); } }
+.waves {
+  position: absolute;
+  inset: 0 0 0 -160px;
+  opacity: 0.4;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='120' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M14 30q7-6 14 0t14 0M96 84q7-6 14 0t14 0'/%3E%3C/svg%3E");
+  animation: flow 15s linear infinite;
+}
+.waves.second { opacity: 0.24; background-size: 320px 240px; inset: 0 0 0 -320px; animation: flow-far 34s linear infinite; }
+@keyframes flow-far { to { transform: translate3d(320px, 0, 0); } }
+
+.board { position: absolute; }
+.cell, .sprite { position: absolute; left: 0; top: 0; width: var(--cell); height: var(--cell); }
+.sprite { pointer-events: none; }
+.sprite.big { width: calc(var(--cell) * 2); height: calc(var(--cell) * 2); }
+.thing, .target, .gate, .pickup, .face, .waddle, .turn, .nudge, .body, .hint, .hand { position: absolute; inset: 0; }
+
+/* The vehicle */
+.vehicle { transition: transform var(--step) cubic-bezier(0.3, 0.2, 0.35, 1); will-change: transform; }
+.vehicle.flowing { transition-timing-function: linear; }
+.vehicle.jumped { transition: none; }
+.going, .going-in, .going-out { position: absolute; inset: 0; transform-origin: 50% 55%; }
+.going-in { animation: go-in 420ms ease-in both; }
+.going-out { animation: go-out 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes go-in { 45% { transform: scale(1); } to { transform: scale(0.05); } }
+@keyframes go-out { from { transform: scale(0.05); } 60% { transform: translateY(-24%) scale(1.12); } }
+.sprite.busy .thing { animation: gulp 420ms ease-in-out; }
+.busy .spout { animation: spout 640ms ease-out; }
+@keyframes gulp { 40% { transform: scale(1.14, 0.9); } 70% { transform: scale(0.95, 1.08); } }
+.body { transform-origin: 50% 82%; animation: breathe 1.5s ease-in-out infinite; }
+.flowing .body { animation: drive 0.3s ease-in-out infinite; }
+.body.cheer { animation: cheer 0.62s ease-in-out infinite; }
+.turn { transform-origin: 50% 80%; animation: turn 220ms ease-out; }
+.sail { transform-box: fill-box; transform-origin: 40% 100%; animation: billow 2.4s ease-in-out infinite; }
+.flag { transform-box: fill-box; transform-origin: 100% 50%; animation: flutter 0.7s ease-in-out infinite; }
+.tank { transition: transform 350ms ease-out; }
+
+@keyframes breathe { 50% { transform: scale(1.02, 0.975); } }
+@keyframes drive { 50% { transform: translateY(-3.5%) scale(0.99, 1.02); } }
+@keyframes cheer { 0%, 100% { transform: scale(1.06, 0.92); } 50% { transform: translateY(-22%) scale(0.96, 1.06) rotate(5deg); } }
+@keyframes turn { from { transform: scale(0.78, 1.08) rotate(-7deg); } 60% { transform: scale(1.05, 0.97) rotate(2deg); } }
+@keyframes billow { 50% { transform: skewX(-4deg) scaleX(1.05); } }
+@keyframes flutter { 50% { transform: scaleX(0.72) skewY(8deg); } }
+
+.nudge.up { animation: nudge-up 260ms ease-out; }
+.nudge.down { animation: nudge-down 260ms ease-out; }
+.nudge.left { animation: nudge-left 260ms ease-out; }
+.nudge.right { animation: nudge-right 260ms ease-out; }
+@keyframes nudge-up { 35% { transform: translateY(-20%) scale(1.12, 0.85); } 70% { transform: translateY(5%); } }
+@keyframes nudge-down { 35% { transform: translateY(18%) scale(1.12, 0.85); } 70% { transform: translateY(-5%); } }
+@keyframes nudge-left { 35% { transform: translateX(-20%) scale(0.85, 1.1); } 70% { transform: translateX(5%); } }
+@keyframes nudge-right { 35% { transform: translateX(20%) scale(0.85, 1.1); } 70% { transform: translateX(-5%); } }
+
+.bubble { position: absolute; z-index: 2; width: 74%; height: 74%; padding: 0; border-radius: 50%; background: #fff; border: 3px solid #dbe6ff; box-shadow: 0 5px 12px rgb(20 50 100 / 0.25); animation: pop-in 260ms ease-out; }
+.bubble .art { inset: 14%; width: 72%; height: 72%; }
+.bubble::after { content: ''; position: absolute; width: 24%; height: 24%; border-radius: 50%; background: #fff; }
+.bubble.above { left: 44%; top: -78%; }
+.bubble.above::after { left: 4%; bottom: -14%; }
+.bubble.right { left: 96%; top: -10%; }
+.bubble.right::after { left: -16%; bottom: 0; }
+.bubble.left { right: 96%; top: -10%; }
+.bubble.left::after { right: -16%; bottom: 0; }
+
+/* Things to pick up */
+.pickup { transform-origin: 50% 80%; }
+.pickup.hop { animation: hop 0.6s ease-in-out 3; }
+.pickup.taken { animation: taken 300ms calc(var(--step) * 0.45) ease-in both; }
+.bob { animation: bob-units 1.7s ease-in-out infinite; }
+.ripple-ring { transform-box: fill-box; transform-origin: center; animation: ring 2s ease-out infinite; }
+@keyframes hop { 0%, 100% { transform: scale(1.08, 0.9); } 45% { transform: translateY(-32%) scale(0.96, 1.08); } }
+@keyframes taken { 35% { transform: translateY(-20%) scale(1.3); opacity: 1; } 100% { transform: translateY(-95%) scale(0.2); opacity: 0; } }
+@keyframes bob-units { 50% { transform: translateY(-7px); } }
+@keyframes ring { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }
+
+/* Targets */
+.fire { transition: transform 900ms ease-in, opacity 900ms ease-in; transform-box: fill-box; transform-origin: 50% 100%; }
+.target.arriving:not(.finale) .fire, .helping-1 .part-1, .helping-2 .part-2, .helping-3 .part-3 { transform: scale(0.2); opacity: 0; }
+.flame { transform-origin: 0 10px; animation: flicker 0.42s ease-in-out infinite alternate; }
+.flame.late { animation-duration: 0.53s; animation-delay: -0.2s; }
+.arriving { animation: wobble-soft 0.4s ease-in-out 3; transform-origin: 50% 85%; }
+.pop-in { transform-box: fill-box; transform-origin: 50% 100%; animation: pop-in 520ms ease-out both; }
+.target.done { animation: settle 520ms ease-out; transform-origin: 50% 85%; }
+.droop { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.9); }
+.sway { animation: sway 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 40%; }
+@keyframes flicker { from { transform: scale(1, 0.9) rotate(-3deg); } to { transform: scale(0.93, 1.13) rotate(4deg); } }
+@keyframes wobble-soft { 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
+@keyframes settle { 0% { transform: scale(0.8, 1.2); } 45% { transform: scale(1.14, 0.88); } }
+@keyframes sway { 50% { transform: rotate(4deg); } }
+
+/* Gate and button */
+.arm { transition: transform 620ms cubic-bezier(0.4, 1.5, 0.6, 1); transform-origin: 6px 50px; }
+.arm.right { transform-origin: 94px 50px; }
+.gate.open .arm { transform: rotate(-82deg); }
+.gate.open .arm.right { transform: rotate(82deg); }
+.lock { transition: transform 420ms ease-in, opacity 420ms; transform-box: fill-box; transform-origin: center; }
+.gate.open .lock { transform: scale(0) rotate(180deg); opacity: 0; }
+.glow { animation: glow 0.9s ease-in-out infinite alternate; }
+/* A child asked for a gate that is shut. Its button jumps until it is found. */
+.button { position: absolute; inset: 0; transform-origin: 50% 80%; }
+.button.calling { animation: button-call 0.62s ease-in-out infinite; }
+.button::before { content: ''; position: absolute; inset: -34%; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgb(255 244 150 / 0.95) 25%, rgb(255 230 110 / 0) 70%); }
+.button.calling::before { animation: glow 0.31s ease-in-out infinite alternate; }
+@keyframes button-call { 0%, 100% { transform: scale(1.1, 0.88); } 45% { transform: translateY(-30%) scale(1.02, 1.1); } }
+.plate { transition: transform 120ms; }
+@keyframes glow { from { opacity: 0; } to { opacity: 0.85; } }
+
+/* Patrols */
+.patrol { transition: transform 620ms ease-in-out; }
+.face.left { transform: scaleX(-1); }
+.waddle { transform-origin: 50% 90%; animation: waddle 0.62s ease-in-out infinite; }
+@keyframes waddle { 25% { transform: rotate(-5deg) translateY(-3%); } 75% { transform: rotate(5deg) translateY(-3%); } }
+/* The goose flies up and off, and the shark dives. Both come back the same way. */
+.leaver { position: absolute; inset: 0; transition: transform 620ms cubic-bezier(0.5, 0, 0.6, 1), opacity 300ms 300ms; transform-origin: 50% 70%; }
+.town .leaver.away { transform: translateY(-260%) rotate(-12deg) scale(0.8); opacity: 0; }
+.town .leaver.away .wing { animation: flap 0.13s ease-in-out infinite alternate; }
+.sea .leaver.away { transform: translateY(46%) scale(0.5, 0.15); opacity: 0; }
+
+/* Bumps and taps: each thing has its own trick */
+.thing { transform-origin: 50% 82%; }
+.act-shake { animation: act-shake 460ms ease-out; }
+.act-rustle { animation: act-rustle 640ms ease-out; }
+.act-tumble { animation: act-tumble 860ms ease-in-out; }
+.act-bounce { animation: act-bounce 860ms ease-out; }
+.act-flap { animation: act-flap 660ms ease-out; }
+.act-snap, .act-gulp, .act-spout { animation: act-squash 520ms ease-out; }
+.act-grin { animation: act-grin 680ms ease-out; }
+.act-bonk { animation: act-shake 460ms ease-out; }
+.act-bonk .coco { transform-origin: center; animation: act-bonk 860ms ease-out; }
+.act-scuttle { animation: act-scuttle 880ms ease-in-out; }
+.act-ink { animation: act-bounce 760ms ease-out; }
+.act-peek { animation: act-shake 420ms ease-out; }
+.act-hide { animation: act-shake 460ms ease-out; }
+@keyframes act-shake { 15%, 55% { transform: translateX(-4%) rotate(-1.5deg); } 35%, 75% { transform: translateX(4%) rotate(1.5deg); } }
+@keyframes act-rustle { 20% { transform: skewX(-9deg) scaleY(0.95); } 45% { transform: skewX(8deg); } 70% { transform: skewX(-4deg); } }
+@keyframes act-tumble { 25% { transform: translateY(-34%) rotate(110deg); } 55% { transform: translateY(-6%) rotate(330deg); } 70% { transform: translateY(-14%) rotate(368deg); } 85% { transform: rotate(355deg); } 100% { transform: rotate(360deg); } }
+@keyframes act-bounce { 0% { transform: scale(1.2, 0.75); } 28% { transform: translateY(-78%) scale(0.92, 1.1); } 52% { transform: scale(1.16, 0.8); } 70% { transform: translateY(-34%); } 86% { transform: scale(1.06, 0.93); } }
+@keyframes act-flap { 25% { transform: translateY(-30%) rotate(-9deg); } 50% { transform: translateY(-34%) rotate(8deg); } 80% { transform: scale(1.1, 0.88); } }
+@keyframes act-squash { 0% { transform: scale(1.14, 0.8); } 40% { transform: scale(0.94, 1.1); } 70% { transform: scale(1.04, 0.97); } }
+@keyframes act-grin { 30% { transform: translateY(-14%) scale(1.22) rotate(-5deg); } 60% { transform: translateY(-10%) scale(1.18) rotate(5deg); } }
+@keyframes act-bonk { 15% { transform: scale(1.12, 0.84); } 40% { transform: translateY(-40%) rotate(150deg); } 72% { transform: rotate(345deg); } 85% { transform: rotate(368deg); } 100% { transform: rotate(360deg); } }
+@keyframes act-scuttle { 14%, 42% { transform: translateX(-26%) rotate(-4deg); } 28% { transform: translateX(-20%) translateY(-7%); } 62%, 84% { transform: translateX(24%) rotate(4deg); } 74% { transform: translateX(18%) translateY(-7%); } }
+
+.wing, .grin, .clam-top, .tail, .coco, .ball, .peek, .spout, .claw, .tuck, .shell, .spinner, .ink { transform-box: fill-box; }
+.act-flap .wing { transform-origin: 20% 20%; animation: flap 0.13s ease-in-out 5 alternate; }
+.act-snap .clam-top { transform-origin: 50% 100%; animation: snap 0.24s ease-in-out 3; }
+.act-grin .grin { transform-origin: 50% 20%; animation: chomp 0.22s ease-in-out 3; }
+.drops, .peek, .spout, .ink { opacity: 0; }
+.act-peek .drops { animation: droplets 560ms ease-out; }
+/* Something that lives inside pops out for a look. */
+.peek { transform-origin: 50% 100%; }
+.act-peek .peek { animation: peek 880ms ease-out; }
+.spout { transform-origin: 50% 100%; }
+.act-spout .spout, .act-gulp .spout { animation: spout 880ms ease-out; }
+.act-scuttle .claw { transform-origin: 50% 100%; animation: snap-claw 0.2s ease-in-out 4; }
+.act-hide .tuck { transform-origin: 45% 78%; animation: tuck 880ms ease-in-out; }
+.act-spin .spinner { transform-origin: center; animation: spin-once 880ms cubic-bezier(0.3, 0, 0.3, 1); }
+.act-ink .ink { transform-origin: 50% 80%; animation: ink 880ms ease-out; }
+.tail { transform-origin: 100% 60%; animation: tail 0.9s ease-in-out infinite; }
+@keyframes flap { from { transform: rotate(0); } to { transform: rotate(-58deg); } }
+@keyframes snap { 50% { transform: translateY(12px) scaleY(0.88); } }
+@keyframes chomp { 50% { transform: scaleY(1.5); } }
+@keyframes droplets { from { transform: translateY(10px); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
+@keyframes peek { 0% { transform: translateY(40%) scale(0.5); opacity: 1; } 28%, 72% { transform: translateY(-34%) scale(1.15); opacity: 1; } 50% { transform: translateY(-34%) scale(1.15) rotate(7deg); opacity: 1; } 100% { transform: translateY(40%) scale(0.5); opacity: 1; } }
+@keyframes spout { 0% { transform: scale(0.8, 0.1); opacity: 1; } 30%, 60% { transform: scale(1, 1.1); opacity: 1; } 100% { transform: scale(1.1, 0.2); opacity: 0; } }
+@keyframes snap-claw { 50% { transform: rotate(16deg) scale(1.15, 0.82); } }
+@keyframes tuck { 25%, 65% { transform: scale(0.12); } }
+@keyframes spin-once { to { transform: rotate(720deg); } }
+@keyframes ink { 0% { transform: scale(0.2); opacity: 0.9; } 60% { opacity: 0.8; } 100% { transform: translateY(-20%) scale(1.5); opacity: 0; } }
+@keyframes tail { 50% { transform: skewY(9deg) scaleX(0.9); } }
+
+/* Moments. Night is one sheet of dark with a hole of light that travels with the vehicle. */
+.dark { transition: transform var(--step) cubic-bezier(0.3, 0.2, 0.35, 1); }
+.dark.passing { transition: transform 420ms ease-in-out; }
+/* Drawn at an eighth of its size and scaled up, so it stays a small picture in a tablet's memory. */
+.dark-sheet {
+  position: absolute;
+  width: 26vmax;
+  height: 26vmax;
+  left: calc(50% - 13vmax);
+  top: calc(50% - 13vmax);
+  transform: scale(8);
+  will-change: transform;
+  background: radial-gradient(circle, rgb(16 20 74 / 0) calc(var(--cell) * 0.1), rgb(16 20 74 / 0.66) calc(var(--cell) * 0.31));
+  animation: fade-in 700ms ease-out;
+  transition: opacity 900ms;
+}
+/* Morning comes with the win. */
+[data-status='won'] .dark-sheet, [data-status='won'] .beam { opacity: 0; }
+[data-status='won'] .glowing::before { display: none; }
+.glowing::before {
+  content: '';
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 240 160 / 0.6), rgb(255 240 160 / 0) 68%);
+  animation: lamp 1.8s ease-in-out infinite;
+}
+@keyframes lamp { 50% { transform: scale(1.12); } }
+
+.rain, .party-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rain-tint { position: absolute; inset: 0; background: rgb(60 88 150 / 0.16); transition: opacity 900ms; }
+.drops-far, .drops-near {
+  position: absolute;
+  inset: -240px -40px 0;
+  transition: opacity 900ms;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='240' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M20 20l-5 22M92 8l-5 22M140 74l-5 22M56 98l-5 22M116 150l-5 22M24 170l-5 22M80 208l-5 22'/%3E%3C/svg%3E");
+  animation: rain 0.75s linear infinite;
+  opacity: 0.55;
+}
+.drops-far { opacity: 0.3; background-size: 107px 160px; animation: rain-far 0.8s linear infinite; }
+@keyframes rain { to { transform: translate3d(-52px, 240px, 0); } }
+@keyframes rain-far { to { transform: translate3d(-35px, 160px, 0); } }
+.rainbow { position: absolute; left: 0; top: 0; width: 100%; height: 62%; opacity: 0; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); transition: opacity 1200ms 300ms; }
+.rain.over .rainbow { opacity: 0.75; }
+.rain.over .rain-tint, .rain.over .drops-far, .rain.over .drops-near { opacity: 0; }
+
+.bunting {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='46'%3E%3Cpath d='M0 4Q100 26 200 4' fill='none' stroke='white' stroke-width='4'/%3E%3Cpath d='M10 7l30 5-19 25z' fill='%23ff6fa3'/%3E%3Cpath d='M50 13l30 2-16 27z' fill='%23ffc93d'/%3E%3Cpath d='M90 16l30-1-14 28z' fill='%235cc6f8'/%3E%3Cpath d='M130 13l28-5-9 30z' fill='%2357cf7a'/%3E%3Cpath d='M168 9l26-5-6 29z' fill='%238b63e8'/%3E%3C/svg%3E") repeat-x;
+}
+.balloon { position: absolute; top: 100%; width: min(11vmin, 74px); opacity: 0.85; animation: rise 15s linear infinite; }
+@keyframes rise { to { transform: translateY(-150vh); } }
+
+/* Help */
+.hint { transform-origin: center; opacity: 0; animation: hint 1.25s ease-in-out infinite; }
+@keyframes hint { 0%, 100% { transform: scale(0.2) rotate(0); opacity: 0; } 40% { transform: scale(1.15) rotate(40deg); opacity: 1; } }
+/* On the last row the hand reaches down from above, or it would be off the screen. */
+.hand.flipped { transform: scaleY(-1); }
+.hand-press { animation: hand 1.3s ease-in-out infinite; }
+.tap-ring { transform-origin: 0 0; animation: tap-ring 1.3s ease-out infinite; }
+@keyframes hand { 0%, 100% { transform: translate(9px, 14px); } 45%, 60% { transform: translate(0, 0); } }
+@keyframes tap-ring { 0%, 44% { transform: scale(0.2); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+
+/* What is on board */
+.slots { display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.72); box-shadow: 0 4px 10px rgb(20 50 100 / 0.14); }
+.slot { position: relative; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / 0.75); }
+.slot-art { position: absolute; inset: 4px; }
+.slot.empty .slot-art { opacity: 0.4; filter: grayscale(1); }
+.slot.full .slot-art, .slot.done .slot-art { animation: pop-in 380ms ease-out; }
+@media (orientation: landscape) { .slots { flex-direction: column; padding: 10px 6px; } }
+@media (orientation: landscape) and (max-height: 400px) { .slots { gap: 4px; padding: 7px 5px; } .slot { width: 31px; height: 31px; } }
+
+/* Winning. The saved scene stays bright, and everything stands in front of it. */
+.win { position: absolute; inset: 0; z-index: 10; display: grid; place-items: end center; padding-bottom: calc(var(--safe-bottom) + min(3vh, 26px)); }
+.win-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: min(2vh, 16px); width: 360px; max-width: 100%; }
+/* Only the buttons take a touch, whatever overlaps them. */
+.podium { position: relative; isolation: isolate; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.prize-spot { position: relative; width: min(47vw, 34vh, 184px); aspect-ratio: 1; }
+.prize { position: absolute; z-index: 1; inset: 0; }
+.prize > div { position: absolute; inset: 0; }
+.prize .float { animation: bob 2.2s ease-in-out infinite; }
+.happy-wiggle { animation: happy-wiggle 1.5s ease-in-out infinite; }
+@keyframes happy-wiggle { 0%, 60%, 100% { transform: none; } 12%, 36% { transform: rotate(-9deg) scale(1.05); } 24%, 48% { transform: rotate(9deg) scale(1.05); } }
+.reveal { animation: pop-in 420ms ease-out; }
+/* A pale burst behind the prize, so it stands out from any board. */
+.rays { position: absolute; z-index: -1; inset: -34%; width: 168%; height: 168%; overflow: visible; fill: #fff; opacity: 0; }
+.rays.out { animation: rays-out 500ms ease-out both, spin 26s linear infinite; }
+@keyframes rays-out { from { opacity: 0; } to { opacity: 0.6; } }
+.friend { flex: none; width: min(27vw, 23vh, 104px); margin: 0 -8px; overflow: visible; animation: friend-in 480ms ease-out both; }
+@keyframes friend-in { from { transform: translateY(70%) scale(0.3); opacity: 0; } 60% { transform: translateY(-14%) scale(1.06); opacity: 1; } }
+.jumper { transform-box: fill-box; transform-origin: 50% 100%; animation: jump 0.66s ease-in-out infinite; }
+.late .jumper { animation-delay: -0.33s; }
+.friend-shadow { transform-box: fill-box; transform-origin: center; animation: shadow 0.66s ease-in-out infinite; }
+.late .friend-shadow { animation-delay: -0.33s; }
+@keyframes shadow { 50% { transform: scale(0.68); } }
+.win-buttons { position: relative; display: flex; align-items: center; justify-content: center; gap: 22px; height: 112px; }
+.win-buttons > .round { animation: pop-in 420ms ease-out; }
+.round.next { width: 104px; height: 104px; color: #fff; background: linear-gradient(#6be391, #22b55f); box-shadow: 0 7px 0 #16884a, 0 14px 26px rgb(10 40 80 / 0.35); }
+/* The button itself holds still, so it is easy to hit. Its arrow and a ring do the calling. */
+.round.next .icon { animation: point 0.9s ease-in-out infinite; }
+.round.next::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 7px solid #fff; animation: pulse 1.4s ease-out infinite; }
+@keyframes point { 50% { transform: translateX(9%) scale(1.06); } }
+.round.small { width: 68px; height: 68px; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes jump { 0%, 100% { transform: scale(1.05, 0.93); } 50% { transform: translateY(-18%) scale(0.97, 1.05); } }
+@keyframes call { 50% { transform: scale(1.09); } }
+@media (min-width: 700px) and (min-height: 600px) {
+  .win-card { width: 560px; }
+  .prize-spot { width: 260px; }
+  .friend { width: 154px; }
+  .win-buttons { height: 140px; }
+  .round.next { width: 128px; height: 128px; }
+  .round.small { width: 84px; height: 84px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .win-buttons { height: 96px; }
+  .round.next { width: 88px; height: 88px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='act-'] { animation: act-calm 600ms ease-out !important; }
+  .nudge.up, .nudge.down, .nudge.left, .nudge.right { animation-duration: 320ms; }
+  .rays.out { animation: rays-out 500ms both; }
+  .drift, .waves, .waddle, .cloud-a, .cloud-b, .sway, .flowing .body, .turn, .body.cheer, .jumper, .friend-shadow, .letter, .prize .float, .happy-wiggle, .rotor, .glowing::before, .drops-far, .drops-near, .hopper, .button.calling, .stop.next .stop-art, .gift.eager, .gift.bursting, .wave { animation: none !important; }
+  .drift, .balloon { display: none; }
+  .friend { animation: fade-in 400ms both; }
+  .going-in, .going-out { animation: none; }
+}
+@keyframes act-calm { 40% { transform: scale(1.1); } }
+
+.wish { transform-box: fill-box; transform-origin: 60% 100%; animation: wish 1.8s ease-in-out infinite; }
+@keyframes wish { 50% { transform: translateY(-4px) scale(1.07); } }
+
+.rotor { transform-box: fill-box; transform-origin: center; animation: rotor 0.16s linear infinite alternate; }
+@keyframes rotor { to { transform: scaleX(0.25); } }

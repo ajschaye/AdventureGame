@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "BASE_PATH=/games/adventure-game/ npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/games/adventure-game/", "destination": "/" },
+    { "source": "/games/adventure-game/:path*", "destination": "/:path*" }
+  ]
+}
