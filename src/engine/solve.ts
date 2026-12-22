@@ -3,8 +3,8 @@ import { move } from './rules.ts';
 import type { Cell, Dir, State } from './types.ts';
 
 /**
- * The shortest list of moves that wins from here, or null if there is none. It never drives onto a patrol's lane,
- * so no patrol can spoil the answer.
+ * The shortest list of moves that wins from here, or null if there is none. It never drives onto a lane cell,
+ * so no patrol can spoil the answer. The generator gives every lane cell a way off, so this holds from a lane too.
  */
 export function solve(state: State): Dir[] | null {
   if (state.won) return [];
@@ -31,8 +31,7 @@ export function solve(state: State): Dir[] | null {
   for (const node of queue) {
     for (const dir of DIRS) {
       const to = step(level, node.cell, dir);
-      if (to === null || blocked.has(to) || (to === level.gate && !node.open)) continue;
-      if (lanes.has(to) && !lanes.has(node.cell)) continue;
+      if (to === null || blocked.has(to) || lanes.has(to) || (to === level.gate && !node.open)) continue;
       const next: Node = { ...node, dir, from: node };
       const target = level.targets.indexOf(to);
       if (target >= 0) {
