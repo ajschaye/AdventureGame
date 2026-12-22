@@ -197,7 +197,7 @@ export const DropPickup = () => (
  * so the arms stand from top to bottom to bar it.
  */
 export function GateFrame({ upright, post, arm }: { upright: boolean; post: ReactNode; arm: ReactNode }) {
-  const posts = upright ? [[50, 6], [50, 100]] : [[6, 76], [94, 76]];
+  const posts = upright ? [[50, 16], [50, 100]] : [[6, 76], [94, 76]];
   return (
     <g>
       {posts.map(([x, y], i) => (upright && i === 1 ? null : <g key={i} transform={`translate(${x} ${y})`}>{post}</g>))}

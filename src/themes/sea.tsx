@@ -134,7 +134,7 @@ export const sea: Theme = {
   ],
   friends: ['monkey', 'parrot', 'turtle', 'crab'],
   stickers: [
-    { name: 'sailboat', Art: () => <g transform="translate(10 21) scale(.8)"><Boat facing="right" load={2} /></g>, color: '#a9e8ff', sound: 'horn' },
+    { name: 'sailboat', Art: () => <g transform="translate(10 21) scale(.8)"><Boat facing="right" load={2} /></g>, color: '#a9e8ff', sound: 'shipBell' },
     { name: 'flower', Art: Bloom, color: '#c9f3a9', sound: 'pickup' },
     { name: 'coconut', Art: () => <g transform="translate(8 14) scale(.86)"><Coconut /></g>, color: '#bdeeff', sound: 'coconut' },
     { name: 'shark', Art: () => <Shark />, color: '#ffe08a', sound: 'shark' },
@@ -146,6 +146,7 @@ export const sea: Theme = {
     { name: 'treasure', Art: Chest, color: '#fff0a8', sound: 'win' },
   ],
   particles: { stream: 'petals', steam: false, trail: 'wake', bump: 'splash' },
+  sounds: { step: 'sail', horn: 'shipBell', arrive: 'petals' },
   lines: { fetch: 'Get the flowers!', deliver: 'Take them to the island!', win: ['Hooray! You did it!', 'Great sailing!', 'The island is so happy!'] },
   Postcard: SeaPostcard,
   TrailScene: SeaTrailScene,

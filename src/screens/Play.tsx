@@ -11,7 +11,7 @@ import { updateSave, withWin } from '../save.ts';
 import { frameClock } from '../session/clock.ts';
 import { ARRIVE_MS, PACES, Session, type SessionEvent } from '../session/session.ts';
 import { THEMES } from '../themes/index.tsx';
-import type { Thing } from '../themes/types.ts';
+import { thingOf, type Thing } from '../themes/types.ts';
 import { Board } from '../view/Board.tsx';
 import { RoundButton, SoundButton } from '../view/controls.tsx';
 import { HomeIcon } from '../view/Icons.tsx';
@@ -90,7 +90,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       steer: (c) => session.steer(c),
       swipe: (dir) => session.press(dirFromScreen(turned(), dir)),
       tapVehicle: () => {
-        play('horn', world);
+        play(theme.sounds.horn);
         session.showHint();
       },
     });
@@ -102,7 +102,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       stopPointer();
       stopKeys();
     };
-  }, [session, level, world]);
+  }, [session, level, theme]);
 
   // Sound, sparkle and saving
   useEffect(
@@ -122,35 +122,34 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
     if (event.type !== 'bumped') return null;
     if (event.into.kind === 'patrol') return theme.patrol;
     if (event.into.kind !== 'piece') return null;
-    const { kind, variant } = pieces[event.into.index]!;
-    const things = kind === 'big' ? theme.big : kind === 'obstacle' ? theme.obstacles : theme.scenery;
-    return things[variant % things.length]!;
+    return thingOf(theme, pieces[event.into.index]!);
   }
 
   function playEvent(event: SessionEvent, game: State, thing: Thing | null) {
     switch (event.type) {
       case 'moved':
-        return play('step', world);
+        return play(theme.sounds.step);
       case 'bumped':
-        play('edge', world);
-        if (thing) play(thing.sound, world, { delay: 0.05 });
-        else if (event.into.kind === 'target') play('happy', world, { delay: 0.05 });
-        else if (event.into.kind === 'gate') play('no', world, { delay: 0.05 });
+        play('edge');
+        if (thing) play(thing.sound, { delay: 0.05 });
+        else if (event.into.kind === 'target') play('happy', { delay: 0.05 });
+        else if (event.into.kind === 'gate') play('no', { delay: 0.05 });
         return;
       case 'needsPower':
-        return play('need', world);
+        return play('need');
       case 'pickedUp':
-        return play('pickup', world, { step: level.pickups.length - game.pickups.length, delay: 0.1 });
+        return play('pickup', { count: level.pickups.length - game.pickups.length, delay: 0.1 });
       case 'gateOpened':
-        play('button', world, { delay: 0.1 });
-        return play('gate', world, { delay: 0.2 });
+        play('button', { delay: 0.1 });
+        return play('gate', { delay: 0.2 });
       case 'arrived':
-        play('arrive', world);
-        return play('happy', world, { delay: 1 });
+        return play(theme.sounds.arrive);
+      case 'settled':
+        return play('happy');
       case 'winShown':
         duckMusic(true);
         speak(theme.lines.win[(number ?? level.start) % theme.lines.win.length]!);
-        return play('win', world);
+        return play('win');
     }
   }
 

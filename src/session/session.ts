@@ -48,7 +48,7 @@ export type View = {
   readonly moves: number;
 };
 
-export type SessionEvent = GameEvent | { readonly type: 'winShown' };
+export type SessionEvent = GameEvent | { readonly type: 'settled'; readonly target: Cell } | { readonly type: 'winShown' };
 
 export const reactionKey = (into: Obstruction): string =>
   into.kind === 'edge' || into.kind === 'gate' ? into.kind : `${into.kind}:${'index' in into ? into.index : into.cell}`;
@@ -273,6 +273,7 @@ export class Session {
     this.buffered = null;
     this.set({ ...seen, status: 'arriving', arriving: target, bubble: false, hint: [] });
     this.after(ARRIVE_MS, 'arrive', () => {
+      this.emit({ type: 'settled', target });
       if (!this.view.game.won) {
         this.set({ status: 'playing', arriving: null });
         return this.touch();

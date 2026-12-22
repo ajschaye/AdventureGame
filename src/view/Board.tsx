@@ -4,7 +4,7 @@ import { obstruction, patrolCell } from '../engine/rules.ts';
 import type { Cell, Dir, Level, Piece, State } from '../engine/types.ts';
 import type { View } from '../session/session.ts';
 import { Art, Star } from '../themes/common.tsx';
-import type { Theme, Thing } from '../themes/types.ts';
+import { thingOf, type Theme, type Thing } from '../themes/types.ts';
 import { dirToScreen, toScreen, type Layout } from './layout.ts';
 
 type BoardProps = {
@@ -16,8 +16,11 @@ type BoardProps = {
   readonly hand: Cell | null;
 };
 
-/** Sprites are stacked by screen row, so a tall thing stands in front of what is behind it. */
-const LAYER = { ground: 0, piece: 4, pickup: 5, vehicle: 6, above: 8 } as const;
+/**
+ * Sprites are stacked by screen row, 10 to a row, so a tall thing stands in front of what is behind it. A target
+ * stands half a row back, so its flames never hide a pickup or the vehicle in the row above.
+ */
+const LAYER = { ground: 0, target: -5, piece: 4, pickup: 6, vehicle: 7, above: 8 } as const;
 
 export function Board({ view, theme, layout, stepMs, hand }: BoardProps) {
   const { game, reactions } = view;
@@ -46,7 +49,7 @@ export function Board({ view, theme, layout, stepMs, hand }: BoardProps) {
       {level.targets.map((cell, i) => {
         const look = view.arriving === cell ? 'arriving' : game.done.includes(cell) ? 'done' : 'waiting';
         return (
-          <Place key={cell} layout={layout} cell={cell} layer="piece">
+          <Place key={cell} layout={layout} cell={cell} layer="target">
             <Reacting id={reacting(`target:${cell}`)} act={look === 'done' ? 'bounce' : 'shake'}>
               <div className={`target ${look}`}><Art><theme.Target look={look} variant={i + level.start + level.blocked.length} /></Art></div>
             </Reacting>
@@ -73,7 +76,7 @@ export function Board({ view, theme, layout, stepMs, hand }: BoardProps) {
       ))}
       <VehicleSprite view={view} theme={theme} layout={layout} />
       {hand !== null && (
-        <Place layout={layout} cell={hand} layer="above"><div className="hand"><Art><Hand /></Art></div></Place>
+        <Place layout={layout} cell={hand} layer="above"><div className={toScreen(layout, hand).y === layout.rows - 1 ? 'hand flipped' : 'hand'}><Art><Hand /></Art></div></Place>
       )}
     </div>
   );
@@ -108,11 +111,9 @@ function Reacting({ id, act, children }: { id: number | undefined; act: Thing['a
   );
 }
 
-const pick = (things: readonly Thing[], variant: number): Thing => things[variant % things.length]!;
-
 const PieceSprite = memo(function PieceSprite({ piece, theme, layout, reacting }: { piece: Piece; theme: Theme; layout: Layout; reacting: number | undefined }) {
   const big = piece.kind === 'big';
-  const thing = pick(big ? theme.big : piece.kind === 'obstacle' ? theme.obstacles : theme.scenery, piece.variant);
+  const thing = thingOf(theme, piece);
   // Turning the board moves which of the four cells is at the top left of the screen.
   const cell = piece.cells.reduce((a, b) => {
     const [p, q] = [toScreen(layout, a), toScreen(layout, b)];
@@ -144,7 +145,7 @@ function VehicleSprite({ view, theme, layout }: { view: View; theme: Theme; layo
   const { game, nudge, facing } = view;
   const screenFacing = dirToScreen(layout.turned, facing);
   const { x, y } = toScreen(layout, game.vehicle);
-  const bubble = y > 0 ? 'above' : x < layout.cols - 1 ? 'right' : 'left';
+  const bubble = y > 0 && screenFacing !== 'up' ? 'above' : x < layout.cols - 1 ? 'right' : 'left';
   return (
     <Place layout={layout} cell={game.vehicle} layer="vehicle" className={view.flowing ? 'vehicle flowing' : 'vehicle'}>
       <div key={screenFacing} className="turn">

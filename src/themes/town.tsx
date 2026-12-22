@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import type { Level } from '../engine/types.ts';
 import { decor, spots, type Ground } from '../view/ground.ts';
-import type { Layout } from '../view/layout.ts';
+import type { Layout, Spot } from '../view/layout.ts';
 import { outline } from '../view/outline.ts';
 import { Cloud, fill, Flower, Friend, Star } from './common.tsx';
 import {
@@ -26,7 +26,11 @@ const TownTerrain = memo(function TownTerrain({ level, layout, ground }: { level
       at(x, y + 1) && !plaza(x, y) && !plaza(x - 1, y) ? `M${x * 100 + 50} ${y * 100 + 66}v68` : '',
     ])
     .join('');
-  const plazas = roads.filter(({ x, y }) => plaza(x, y));
+  // Flower beds stand apart, so a wide square does not turn into rows of dots.
+  const beds: Spot[] = [];
+  for (const spot of roads) {
+    if (plaza(spot.x, spot.y) && beds.every((b) => Math.max(Math.abs(b.x - spot.x), Math.abs(b.y - spot.y)) > 1)) beds.push(spot);
+  }
   const drives = targets.flatMap(({ x, y }) =>
     [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([dx, dy]) => at(x + dx!, y + dy!)).map(([dx, dy]) => `M${x * 100 + 50} ${y * 100 + 58}L${(x + dx!) * 100 + 50 - dx! * 36} ${(y + dy!) * 100 + 50 - dy! * 36}`),
   ).join('');
@@ -46,7 +50,7 @@ const TownTerrain = memo(function TownTerrain({ level, layout, ground }: { level
       <path d={outline(roads, 11, 30)} fill="#737da1" transform="translate(0 5)" clipPath="url(#town-road)" />
       <clipPath id="town-road"><path d={outline(roads, 11, 30)} /></clipPath>
       <path d={dashes} stroke="#ffe08a" strokeWidth={6} strokeDasharray="14 13" strokeLinecap="round" />
-      {plazas.map(({ x, y }) => (
+      {beds.map(({ x, y }) => (
         <g key={`${x},${y}`} transform={`translate(${x * 100 + 100} ${y * 100 + 100})`}>
           <circle r={27} fill="#fff4dd" /><circle r={22} fill="#6fcb74" />
           <Flower x={-8} y={-6} r={9} /><Flower x={9} y={-3} r={8} color="#fff" heart="#ffc23d" /><Flower x={0} y={10} r={8} color="#ffb52e" />
@@ -203,7 +207,7 @@ export const town: Theme = {
   ],
   friends: ['cat', 'dog', 'bunny', 'bear'],
   stickers: [
-    { name: 'fire truck', Art: () => <Truck facing="right" load={3} />, color: '#ffe08a', sound: 'horn' },
+    { name: 'fire truck', Art: () => <Truck facing="right" load={3} />, color: '#ffe08a', sound: 'siren' },
     { name: 'water drop', Art: Drop, color: '#d8f1ff', sound: 'pickup' },
     { name: 'cone', Art: Cone, color: '#c9f0ff', sound: 'cone' },
     { name: 'goose', Art: () => <Goose />, color: '#9be0a5', sound: 'honk' },
@@ -215,6 +219,7 @@ export const town: Theme = {
     { name: 'fire helmet', Art: Helmet, color: '#fff0a8', sound: 'win' },
   ],
   particles: { stream: 'water', steam: true, trail: 'dust', bump: 'dust' },
+  sounds: { step: 'drive', horn: 'siren', arrive: 'spray' },
   lines: { fetch: 'Get the water!', deliver: 'Put out the fire!', win: ['Hooray! You did it!', 'Great driving!', 'You saved the day!'] },
   Postcard: TownPostcard,
   TrailScene: TownTrailScene,

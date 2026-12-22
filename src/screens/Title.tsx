@@ -49,7 +49,7 @@ export function Title() {
               data-testid={`world-${world}`}
               aria-label={theme.name}
               onClick={() => {
-                play('horn', world);
+                play(theme.sounds.horn);
                 go({ screen: 'trail', world, trail });
               }}
             >

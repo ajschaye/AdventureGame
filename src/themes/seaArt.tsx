@@ -94,9 +94,8 @@ export function Isle({ look, variant }: { look: TargetLook; variant: number }) {
       {happy ? <Smile x={50} y={69} w={12} open /> : <circle cx={50} cy={74} r={3.4} fill="#c98e63" />}
       {look === 'waiting' && (
         <g className="wish">
-          <circle cx={64} cy={-12} r={5} fill="#fff" /><circle cx={50} cy={-36} r={24} fill="#fff" />
-          <circle cx={50} cy={-36} r={24} fill="none" stroke="#ffd0e0" strokeWidth={3} />
-          <Flower x={50} y={-35} r={16} />
+          <circle cx={50} cy={16} r={4.5} fill="#fff" /><circle cx={50} cy={-10} r={22} fill="#fff" stroke="#ffd0e0" strokeWidth={3} />
+          <Flower x={50} y={-9} r={15} />
         </g>
       )}
       {happy && (

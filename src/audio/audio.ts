@@ -70,9 +70,9 @@ export function listenForAudio(): () => void {
   };
 }
 
-export function play(name: SoundName, world: World = 'town', { step = 1, delay = 0 } = {}): void {
+export function play(name: SoundName, { count = 1, delay = 0 } = {}): void {
   if (!graph || muted()) return;
-  SOUNDS[name]({ ctx: graph.ctx, to: graph.effects }, graph.ctx.currentTime + 0.005 + delay, { world, step });
+  SOUNDS[name]({ ctx: graph.ctx, to: graph.effects }, graph.ctx.currentTime + 0.005 + delay, count);
 }
 
 export function speak(line: string): void {

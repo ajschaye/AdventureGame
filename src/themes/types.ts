@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Dir, Level, World } from '../engine/types.ts';
+import type { Dir, Level, Piece, World } from '../engine/types.ts';
 import type { Ground } from '../view/ground.ts';
 import type { Layout } from '../view/layout.ts';
 import type { FriendKind } from './common.tsx';
@@ -8,7 +8,7 @@ import type { FriendKind } from './common.tsx';
 export type Act = 'flap' | 'wobble' | 'bounce' | 'splash' | 'rustle' | 'grin' | 'bonk' | 'snap' | 'shake';
 
 export type SoundName =
-  | 'step' | 'horn' | 'pickup' | 'button' | 'gate' | 'edge' | 'need' | 'arrive' | 'happy' | 'win' | 'pop' | 'no'
+  | 'drive' | 'sail' | 'siren' | 'shipBell' | 'spray' | 'petals' | 'pickup' | 'button' | 'gate' | 'edge' | 'need' | 'happy' | 'win' | 'pop' | 'no'
   | 'honk' | 'cone' | 'ball' | 'puddle' | 'rustle' | 'thud' | 'house' | 'shark' | 'coconut' | 'clam' | 'rock' | 'bell';
 
 export type Thing = {
@@ -53,9 +53,18 @@ export type Theme = {
   readonly friends: readonly FriendKind[];
   readonly stickers: readonly Sticker[];
   readonly particles: ParticleStyle;
+  readonly sounds: { readonly step: SoundName; readonly horn: SoundName; readonly arrive: SoundName };
   readonly lines: { readonly fetch: string; readonly deliver: string; readonly win: readonly string[] };
   /** The scene on the title card. */
   readonly Postcard: ComponentType;
   /** The land behind the trail of levels. */
   readonly TrailScene: ComponentType;
 };
+
+const LISTS = { big: 'big', obstacle: 'obstacles', scenery: 'scenery' } as const;
+
+/** What this world puts where the engine has a piece. */
+export function thingOf(theme: Theme, { kind, variant }: Piece): Thing {
+  const things = theme[LISTS[kind]];
+  return things[variant % things.length]!;
+}

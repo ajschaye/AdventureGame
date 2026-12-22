@@ -50,7 +50,7 @@ function Slot({ n, world, sticker, rim }: { n: number; world: World; sticker: St
       data-rim={rim ?? undefined}
       aria-label={rim ? `Sticker: ${sticker.name}` : 'A sticker to win'}
       onClick={() => {
-        play(rim ? sticker.sound : 'no', world);
+        play(rim ? sticker.sound : 'no');
         setWiggles(wiggles + 1);
       }}
     >

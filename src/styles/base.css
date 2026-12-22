@@ -67,7 +67,7 @@ svg { display: block; }
 
 .hud {
   position: absolute;
-  z-index: 5;
+  z-index: 12;
   top: 0;
   left: 0;
   right: 0;

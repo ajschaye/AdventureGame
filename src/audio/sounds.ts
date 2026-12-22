@@ -1,10 +1,8 @@
-import type { World } from '../engine/types.ts';
 import type { SoundName } from '../themes/types.ts';
 import { mallet, noise, pitch, tone, type Out } from './synth.ts';
 
-export type Cue = { readonly world: World; /** Counts up as more is carried, so each pickup sounds higher. */ readonly step: number };
-
-type Sound = (out: Out, at: number, cue: Cue) => void;
+/** `count` goes up as more is carried, so each pickup sounds higher. */
+type Sound = (out: Out, at: number, count: number) => void;
 
 const SCALE = [72, 76, 79, 84, 88];
 const vary = (by: number) => 1 + (Math.random() - 0.5) * by;
@@ -16,17 +14,15 @@ function claps(out: Out, at: number, count: number, spacing: number): void {
 }
 
 export const SOUNDS: Readonly<Record<SoundName, Sound>> = {
-  step: (out, at, { world }) => {
-    if (world === 'town') tone(out, { at, freq: 95 * vary(0.12), slide: 130, dur: 0.13, gain: 0.09, type: 'triangle' });
-    else noise(out, { at, dur: 0.2, gain: 0.05, filter: 'bandpass', freq: 500 * vary(0.3), slide: 900, q: 0.8, attack: 0.06 });
-  },
-  horn: (out, at, { world }) => {
-    if (world === 'town') {
-      for (const [i, n] of [67, 72, 67, 72].entries()) tone(out, { at: at + i * 0.13, freq: pitch(n), dur: 0.15, gain: 0.09, type: 'square', attack: 0.015 });
-    } else for (const i of [0, 0.22]) { mallet(out, at + i, pitch(84), 0.22, 0.7); mallet(out, at + i, pitch(91), 0.08, 0.5); }
-  },
-  pickup: (out, at, { step }) => {
-    const root = SCALE[Math.min(step, SCALE.length) - 1] ?? 72;
+  drive: (out, at) => tone(out, { at, freq: 95 * vary(0.12), slide: 130, dur: 0.13, gain: 0.09, type: 'triangle' }),
+  sail: (out, at) => noise(out, { at, dur: 0.2, gain: 0.05, filter: 'bandpass', freq: 500 * vary(0.3), slide: 900, q: 0.8, attack: 0.06 }),
+  siren: (out, at) => [67, 72, 67, 72].forEach((n, i) => tone(out, { at: at + i * 0.13, freq: pitch(n), dur: 0.15, gain: 0.09, type: 'square', attack: 0.015 })),
+  shipBell: (out, at) => [0, 0.22].forEach((t) => {
+    mallet(out, at + t, pitch(84), 0.22, 0.7);
+    mallet(out, at + t, pitch(91), 0.08, 0.5);
+  }),
+  pickup: (out, at, count) => {
+    const root = SCALE[Math.min(count, SCALE.length) - 1] ?? 72;
     [0, 4, 7].forEach((up, i) => mallet(out, at + i * 0.06, pitch(root + up), 0.2, 0.45));
   },
   button: (out, at) => {
@@ -39,12 +35,11 @@ export const SOUNDS: Readonly<Record<SoundName, Sound>> = {
     tone(out, { at, freq: pitch(67), slide: pitch(71), dur: 0.16, gain: 0.16, type: 'triangle' });
     tone(out, { at: at + 0.17, freq: pitch(71), slide: pitch(77), dur: 0.24, gain: 0.16, type: 'triangle' });
   },
-  arrive: (out, at, { world }) => {
-    if (world === 'town') {
-      noise(out, { at, dur: 1, gain: 0.2, filter: 'bandpass', freq: 900, slide: 2600, q: 0.7, attack: 0.08 });
-      noise(out, { at: at + 0.45, dur: 0.75, gain: 0.13, filter: 'highpass', freq: 4200, attack: 0.15 });
-    } else for (let i = 0; i < 10; i++) mallet(out, at + i * 0.085, pitch(72 + [0, 4, 7, 11, 12, 16, 19, 23, 24, 28][i]!), 0.1, 0.5);
+  spray: (out, at) => {
+    noise(out, { at, dur: 1, gain: 0.2, filter: 'bandpass', freq: 900, slide: 2600, q: 0.7, attack: 0.08 });
+    noise(out, { at: at + 0.45, dur: 0.75, gain: 0.13, filter: 'highpass', freq: 4200, attack: 0.15 });
   },
+  petals: (out, at) => [72, 76, 79, 83, 84, 88, 91, 95, 96, 100].forEach((n, i) => mallet(out, at + i * 0.085, pitch(n), 0.1, 0.5)),
   happy: (out, at) => [72, 76, 79].forEach((n, i) => mallet(out, at + i * 0.08, pitch(n), 0.2, 0.5)),
   win: (out, at) => {
     const tune: [number, number][] = [[0, 72], [0.13, 72], [0.26, 72], [0.42, 76], [0.62, 74], [0.78, 76], [0.96, 79]];
