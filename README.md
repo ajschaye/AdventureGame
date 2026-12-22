@@ -2,8 +2,7 @@
 
 A web game for young children, with two worlds. In **Fire Town** a fire truck fetches water and puts out fires. In
 **Island Sea** a sailboat brings flowers to sleepy islands. It needs no reading, nothing can be lost, and no board can
-get stuck. The chick drives the Little trail, for about age 5, and the
-fox drives the Big trail, for about age 7.
+get stuck. The chick drives the Little trail, for about age 5, and the fox drives the Big trail, for about age 7.
 
 ## Run it
 
