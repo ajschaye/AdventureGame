@@ -40,10 +40,10 @@ const SeaTerrain = memo(function SeaTerrain({ level, layout, ground }: { level: 
 function Shallows({ roll, s, low }: { roll: number; s: number; low: boolean }) {
   const cell = (art: ReactNode, k = 0.9) => <g transform={`scale(${k * s}) translate(-50 -78)`}>{art}</g>;
   if (low) return roll < 0.5 ? <Islet s={s * 0.8} bare /> : <g opacity={0.8}><Coral s={s} /></g>;
-  if (roll < 0.3) return <Islet s={s * 1.15} />;
+  if (roll < 0.34) return <Islet s={s * 1.15} />;
   if (roll < 0.5) return cell(<Rocks />);
   if (roll < 0.68) return cell(<Reef />);
-  if (roll < 0.76) return cell(<Lighthouse />);
+  if (roll < 0.73) return cell(<Lighthouse />);
   if (roll < 0.9) return <Coral s={s} />;
   return null;
 }

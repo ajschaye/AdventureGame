@@ -38,16 +38,23 @@ export type Decor = { readonly x: number; readonly y: number; readonly roll: num
 export function decor({ x0, y0, x1, y1, horizon }: Ground, { cols, rows }: Layout, seed: number): Decor[] {
   const rng = createRng(seed);
   const out: Decor[] = [];
+  const first = rng();
+  let count = 0;
   const top = horizon ?? y0 - 60;
   for (let row = Math.floor(top / 100); row <= Math.ceil(y1 / 100); row++) {
     for (let col = Math.floor(x0 / 100) - 1; col <= Math.ceil(x1 / 100); col++) {
-      const roll = rng();
+      // Steps of the golden ratio spread the kinds out, where plain chance often puts three of one in a row.
+      const roll = (first + ++count * 0.618034) % 1;
+      const alone = rng();
       const x = col * 100 + 50 + jitter(rng, 26);
       const y = row * 100 + 78 + jitter(rng, 16);
-      const scale = 0.85 + rng() * 0.35;
+      const scale = 0.85 + rng() * 0.45;
       const beside = row >= 0 && row < rows;
       if (beside && col >= 0 && col < cols) continue;
       if (y < top + 26) continue;
+      // Crowded at the board's edge, and open country farther out.
+      const away = Math.max(-col - 1, col - cols, -row - 1, row - rows);
+      if (cols > 0 && away > 0 && alone < 0.5) continue;
       // Tall things just below the board would stand in front of its last row.
       out.push({ x: beside ? x + (col < 0 ? -14 : 14) : x, y: row === rows ? y + 26 : row === -1 ? Math.min(y, -26) : y, roll, scale, nearBoard: row === rows });
     }

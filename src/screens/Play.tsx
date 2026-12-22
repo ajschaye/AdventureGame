@@ -229,8 +229,8 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
             />
           )}
         </div>
-        <canvas className="air" ref={canvasRef} aria-hidden />
       </div>
+      <canvas className="air" ref={canvasRef} aria-hidden />
       <div className="hud">
         <RoundButton testId="home" label="Back to the trail" onPress={() => go({ screen: 'trail', world, trail })}><HomeIcon /></RoundButton>
         <Slots game={view.game} theme={theme} />

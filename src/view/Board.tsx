@@ -23,7 +23,7 @@ export function Board({ view, theme, layout, stepMs, hand }: BoardProps) {
   const { game, reactions } = view;
   const { level } = game;
   const reacting = (key: string) => reactions.find((r) => r.key === key)?.id;
-  const style = { left: layout.left, top: layout.top, '--cell': `${layout.cell}px`, '--step': `${stepMs}ms` } as CSSProperties;
+  const style = { left: layout.left, top: layout.top, width: layout.cols * layout.cell, height: layout.rows * layout.cell, '--cell': `${layout.cell}px`, '--step': `${stepMs}ms` } as CSSProperties;
   return (
     <div
       className="board"
