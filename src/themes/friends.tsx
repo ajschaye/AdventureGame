@@ -124,7 +124,7 @@ export function Animal({ trail, hat, back = false }: { trail: Trail; hat?: HatNa
   );
 }
 
-export const FRIENDS = ['cat', 'dog', 'bunny', 'bear', 'panda', 'pig', 'monkey', 'parrot', 'penguin', 'frog'] as const;
+const FRIENDS = ['cat', 'dog', 'bunny', 'bear', 'panda', 'pig', 'monkey', 'parrot', 'penguin', 'frog'] as const;
 export type FriendKind = (typeof FRIENDS)[number];
 
 /** Coat, pale parts and shirt. */

@@ -256,7 +256,7 @@ export const Puddle = () => (
 export const Log = () => (
   <g>
     <Shadow y={77} rx={42} ry={9} />
-    <g className="peek"><g transform="translate(46 50) scale(.52)"><Squirrel /></g></g>
+    <g className="peek"><g transform="translate(14 20) scale(.56)"><Squirrel /></g></g>
     <path d="M70 47q12 -8 10 -26" stroke="#94603f" strokeWidth={8} strokeLinecap="round" fill="none" />
     <circle cx={80} cy={20} r={13} fill={fill('treeA')} /><circle cx={91} cy={29} r={9} fill={fill('treeB')} />
     <rect x={9} y={43} width={80} height={33} rx={16} fill={fill('bark')} />

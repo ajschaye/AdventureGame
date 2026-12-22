@@ -9,10 +9,6 @@ export const HomeIcon = () => (
   </Icon>
 );
 
-export const BackIcon = () => (
-  <Icon><path d="M28 10L14 24l14 14M15 24h22" stroke="currentColor" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Icon>
-);
-
 export const NextIcon = () => (
   <Icon><path d="M20 10l14 14l-14 14M33 24H11" stroke="currentColor" strokeWidth={7.500} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Icon>
 );

@@ -6,7 +6,7 @@ import type { FriendKind, HatName } from './friends.tsx';
 
 /** How a thing moves when it is touched or bumped. Each name is a CSS animation in styles/board.css. */
 export type Act =
-  | 'flap' | 'tumble' | 'bounce' | 'splash' | 'rustle' | 'grin' | 'bonk' | 'snap' | 'shake' | 'peek' | 'spout' | 'scuttle' | 'hide' | 'ink' | 'spin' | 'gulp';
+  | 'flap' | 'tumble' | 'bounce' | 'rustle' | 'grin' | 'bonk' | 'snap' | 'shake' | 'peek' | 'spout' | 'scuttle' | 'hide' | 'ink' | 'spin' | 'gulp';
 
 export type SoundName =
   | 'drive' | 'sail' | 'siren' | 'shipBell' | 'spray' | 'petals' | 'pickup' | 'button' | 'gate' | 'edge' | 'need' | 'happy' | 'win' | 'pop' | 'no'

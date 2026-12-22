@@ -307,7 +307,7 @@ export function MomentSky({ level, over }: { level: Level; over: boolean }) {
   return null;
 }
 
-export const Hand = () => (
+const Hand = () => (
   <g transform="translate(46 44) rotate(-14)">
     <circle className="tap-ring" cx={0} cy={0} r={26} fill="none" stroke="#fff" strokeWidth={7} />
     <g className="hand-press">

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 /** Every drawing is 100 units to a cell. x 50 is the middle, the ground is near y 78, and tall things go above 0. */
 
 const LINEAR: Readonly<Record<string, readonly [string, string]>> = {
-  red: ['#ff7468', '#e0303f'], redDark: ['#e33c48', '#b81f36'], cream: ['#fffaf0', '#f0dfc4'], steel: ['#f4f7ff', '#bcc7e0'],
+  red: ['#ff7468', '#e0303f'], cream: ['#fffaf0', '#f0dfc4'], steel: ['#f4f7ff', '#bcc7e0'],
   glass: ['#e4faff', '#8fd8f5'], yellow: ['#ffe27a', '#ffb52e'], leaf: ['#8fe08a', '#3aaf6d'], leafDark: ['#5fc987', '#23875f'],
   bark: ['#b47b52', '#855335'], blue: ['#7fd4ff', '#2f95ee'], water: ['#a9ecff', '#38b0f0'], orange: ['#ffb05c', '#f4742b'],
   pink: ['#ffb3cf', '#f56a9c'], purple: ['#c3a4ff', '#8059dd'], teal: ['#7ff0dc', '#1fb3ab'], sand: ['#fff0c4', '#f0cd86'],

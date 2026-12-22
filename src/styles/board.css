@@ -151,9 +151,10 @@
 .act-tumble { animation: act-tumble 860ms ease-in-out; }
 .act-bounce { animation: act-bounce 860ms ease-out; }
 .act-flap { animation: act-flap 660ms ease-out; }
-.act-splash, .act-snap, .act-gulp, .act-spout { animation: act-squash 520ms ease-out; }
+.act-snap, .act-gulp, .act-spout { animation: act-squash 520ms ease-out; }
 .act-grin { animation: act-grin 680ms ease-out; }
-.act-bonk { animation: act-bonk 760ms ease-out; }
+.act-bonk { animation: act-shake 460ms ease-out; }
+.act-bonk .coco { transform-origin: center; animation: act-bonk 860ms ease-out; }
 .act-scuttle { animation: act-scuttle 880ms ease-in-out; }
 .act-ink { animation: act-bounce 760ms ease-out; }
 .act-peek { animation: act-shake 420ms ease-out; }
@@ -173,14 +174,14 @@
 .act-snap .clam-top { transform-origin: 50% 100%; animation: snap 0.24s ease-in-out 3; }
 .act-grin .grin { transform-origin: 50% 20%; animation: chomp 0.22s ease-in-out 3; }
 .drops, .peek, .spout, .ink { opacity: 0; }
-.act-splash .drops, .act-peek .drops { animation: droplets 560ms ease-out; }
+.act-peek .drops { animation: droplets 560ms ease-out; }
 /* Something that lives inside pops out for a look. */
 .peek { transform-origin: 50% 100%; }
 .act-peek .peek { animation: peek 880ms ease-out; }
 .spout { transform-origin: 50% 100%; }
 .act-spout .spout, .act-gulp .spout { animation: spout 880ms ease-out; }
 .act-scuttle .claw { transform-origin: 50% 100%; animation: snap-claw 0.2s ease-in-out 4; }
-.act-hide .tuck { transform-origin: 30% 70%; animation: tuck 880ms ease-in-out; }
+.act-hide .tuck { transform-origin: 45% 78%; animation: tuck 880ms ease-in-out; }
 .act-spin .spinner { transform-origin: center; animation: spin-once 880ms cubic-bezier(0.3, 0, 0.3, 1); }
 .act-ink .ink { transform-origin: 50% 80%; animation: ink 880ms ease-out; }
 .tail { transform-origin: 100% 60%; animation: tail 0.9s ease-in-out infinite; }
@@ -191,7 +192,7 @@
 @keyframes peek { 0% { transform: translateY(40%) scale(0.5); opacity: 1; } 28%, 72% { transform: translateY(-34%) scale(1.15); opacity: 1; } 50% { transform: translateY(-34%) scale(1.15) rotate(7deg); opacity: 1; } 100% { transform: translateY(40%) scale(0.5); opacity: 1; } }
 @keyframes spout { 0% { transform: scale(0.8, 0.1); opacity: 1; } 30%, 60% { transform: scale(1, 1.1); opacity: 1; } 100% { transform: scale(1.1, 0.2); opacity: 0; } }
 @keyframes snap-claw { 50% { transform: rotate(16deg) scale(1.15, 0.82); } }
-@keyframes tuck { 25%, 65% { transform: translateX(-34%) scale(0.2); } }
+@keyframes tuck { 25%, 65% { transform: scale(0.12); } }
 @keyframes spin-once { to { transform: rotate(720deg); } }
 @keyframes ink { 0% { transform: scale(0.2); opacity: 0.9; } 60% { opacity: 0.8; } 100% { transform: translateY(-20%) scale(1.5); opacity: 0; } }
 @keyframes tail { 50% { transform: skewY(9deg) scaleX(0.9); } }

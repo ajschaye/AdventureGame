@@ -92,8 +92,8 @@ const SeaPostcard = ({ look, driver }: { look: Look; driver: Trail }) => (
     <rect y={134} width={400} height={170} fill="url(#sea-water)" />
     <path d="M164 142h88M182 153h54" stroke="#ffeaa0" strokeWidth={5} strokeLinecap="round" opacity={0.8} />
     <g transform="translate(236 92) scale(1.12)"><Isle look="done" variant={1} /></g>
-    <g transform="translate(196 170) scale(.56)"><Dolphin /></g>
     <path className="swell" d={swell(178)} fill="#2fb4e6" opacity={0.75} />
+    <g transform="translate(212 168) scale(.6)"><Dolphin /></g>
     <g transform="translate(56 106) scale(1.34)" className="postcard-vehicle"><Boat facing="right" load={3} look={look} driver={driver} /></g>
     <path className="swell late" d={swell(226)} fill="#1f98d8" />
     <path className="swell" d={swell(256)} fill="#1784c7" />
