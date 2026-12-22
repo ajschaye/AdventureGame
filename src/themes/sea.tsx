@@ -211,6 +211,7 @@ export const sea: Theme = {
   lines: { fetch: 'Get the flowers!', deliver: 'Take them to the island!', win: ['Hooray! You did it!', 'Great sailing!', 'The island is so happy!'], present: 'Wow! Look at your boat!' },
   Postcard: SeaPostcard,
   MapGround: SeaMap,
+  roadsideGap: 0.66,
   roadside: [
     { Art: () => <g transform="translate(50 74)"><Islet s={1} /></g>, size: 1.15 }, { Art: Rocks, size: 0.85 }, { Art: Reef, size: 0.85 }, { Art: Dolphin, size: 0.8 },
     { Art: () => <g transform="translate(50 74)"><Islet s={0.85} /></g>, size: 1.1 }, { Art: Lighthouse, size: 1.1 }, { Art: Reef, size: 0.75 }, { Art: () => <Whale />, size: 1.05 },

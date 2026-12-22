@@ -74,6 +74,8 @@ export type Theme = {
   readonly Postcard: ComponentType<Omit<VehicleProps, 'facing' | 'load'>>;
   /** The land behind the trail of levels. `sky` is its height, and everything is in CSS pixels. */
   readonly MapGround: ComponentType<{ width: number; height: number; sky: number }>;
+  /** The room between two things beside the trail: 0.5 lets them just touch. */
+  readonly roadsideGap: number;
   /** What fills the land beside the trail, most common first. */
   readonly roadside: readonly { readonly Art: ComponentType; readonly size: number }[];
   /** The page of the sticker book for each trail, 400 by 300 units. */

@@ -64,7 +64,7 @@ const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 type Decor = Point & { readonly index: number; readonly size: number };
 
 /** Fills the land beside the trail, and keeps clear of the road, the stops and the homes. */
-function plant({ width, height, sky, stop, stops, road }: Map, kinds: Theme['roadside'], homes: readonly Point[]): Decor[] {
+function plant({ width, height, sky, stop, stops, road }: Map, { roadside: kinds, roadsideGap }: Theme, homes: readonly Point[]): Decor[] {
   const placed: Decor[] = [];
   const gap = stop * 0.42;
   let n = 0;
@@ -77,7 +77,7 @@ function plant({ width, height, sky, stop, stops, road }: Map, kinds: Theme['roa
         road.every((p) => far(p, spot) > size * 0.36 + stop * 0.32) &&
         stops.every((p) => far(p, spot) > size * 0.4 + stop * 0.52) &&
         homes.every((p) => far(p, spot) > size * 0.38 + stop * 0.36) &&
-        placed.every((p) => far(p, spot) > (p.size + size) * 0.41);
+        placed.every((p) => far(p, spot) > (p.size + size) * roadsideGap);
       // Where the next kind is too big or has a twin close by, the first other one that fits goes in.
       for (let i = 0; i < kinds.length; i++) {
         const index = (placed.length + i) % kinds.length;
@@ -162,7 +162,7 @@ export function TrailMap({ world, trail }: { world: World; trail: Trail }) {
   }, [phase]);
 
   const homes = useMemo(() => (map ? map.stops.slice(0, LEVELS).map((_, i) => homeOf(map, i)) : []), [map]);
-  const decor = useMemo(() => (map ? plant(map, theme.roadside, homes) : []), [map, homes, theme]);
+  const decor = useMemo(() => (map ? plant(map, theme, homes) : []), [map, homes, theme]);
 
   return (
     <main className={`screen trail ${world}`} data-testid="trail" ref={screen}>

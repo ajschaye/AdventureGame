@@ -299,6 +299,7 @@ export const town: Theme = {
   lines: { fetch: 'Get the water!', deliver: 'Put out the fire!', win: ['Hooray! You did it!', 'Great driving!', 'You saved the day!'], present: 'Wow! Look at your truck!' },
   Postcard: TownPostcard,
   MapGround: TownMap,
+  roadsideGap: 0.41,
   roadside: [
     { Art: Grove, size: 1.15 }, { Art: () => <Cottage hue={0} />, size: 1 }, { Art: Hedge, size: 0.9 }, { Art: Orchard, size: 1.15 }, { Art: Pond, size: 1.25 },
     { Art: () => <Cottage hue={1} />, size: 1 }, { Art: FlowerBed, size: 0.85 }, { Art: Grove, size: 1 }, { Art: () => <g transform="scale(.5)"><ShopBlock /></g>, size: 1.7 },
