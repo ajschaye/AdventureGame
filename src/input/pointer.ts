@@ -13,8 +13,8 @@ export type PointerGame = {
   push(cell: Cell): void;
   /** Goes up with each step and each bump. */
   moves(): number;
-  /** One step in a screen direction. */
-  swipe(dir: Dir): void;
+  /** One step in a screen direction. `bumped` says that this press has already bumped into something. */
+  swipe(dir: Dir, bumped: boolean): void;
   tapVehicle(): void;
   /** The system took the pointer away, so nobody knows where the finger is. */
   stop(): void;
@@ -38,7 +38,7 @@ type Press = {
   now: { x: number; y: number };
   /** The vehicle's cell when this press first steered it, or null while it has not. */
   from: Cell | null;
-  /** The count of moves when the finger last moved on to another cell, or null while it has not. */
+  /** The count of moves just before this press last steered, or null while it has not. */
   moves: number | null;
 };
 
@@ -60,8 +60,8 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     if (cell === p.goal) return;
     p.goal = cell;
     p.from ??= game.vehicle();
-    if (first) return game.steer(cell);
     p.moves = game.moves();
+    if (first) return game.steer(cell);
     game.follow(cell);
     clearTimeout(timer);
     timer = window.setTimeout(() => press === p && game.push(cell), HOLD_MS);
@@ -96,19 +96,20 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     forget();
     if (!p.travelled && p.onVehicle) return game.tapVehicle();
     if (!p.travelled) return p.dragging ? undefined : game.steer(p.cell);
+    const bumped = p.moves !== null && game.moves() !== p.moves;
     if (p.dragging) {
-      const drove = p.from !== null && game.vehicle() !== p.from;
-      if (drove || (p.moves !== null && game.moves() !== p.moves)) return;
+      if (p.from !== null && game.vehicle() !== p.from) return;
       if (e.timeStamp - p.at > HOLD_MS) {
-        if (p.moves !== null) game.push(p.goal!);
+        if (bumped) return;
+        if (p.goal !== null && p.goal !== p.cell) game.push(p.goal);
         else if (p.onVehicle) game.tapVehicle();
         return;
       }
     }
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
-    if (Math.abs(dx) > Math.abs(dy)) game.swipe(dx > 0 ? 'right' : 'left');
-    else game.swipe(dy > 0 ? 'down' : 'up');
+    if (Math.abs(dx) > Math.abs(dy)) game.swipe(dx > 0 ? 'right' : 'left', bumped);
+    else game.swipe(dy > 0 ? 'down' : 'up', bumped);
   };
 
   const forget = () => {

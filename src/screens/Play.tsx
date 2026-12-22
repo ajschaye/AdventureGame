@@ -98,7 +98,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       follow: (c) => session.follow(c),
       push: (c) => session.push(c),
       moves: () => session.getView().moves,
-      swipe: (dir) => session.swipe(dirFromScreen(turned(), dir)),
+      swipe: (dir, bumped) => session.swipe(dirFromScreen(turned(), dir), bumped),
       stop: () => session.clearInput(),
       tapVehicle: () => {
         play(theme.sounds.horn);

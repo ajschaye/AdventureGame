@@ -186,9 +186,13 @@ export class Session {
     this.next();
   }
 
-  /** One step by finger. A finger takes over from any key, because a key can be let go without the page hearing. */
-  swipe(dir: Dir): void {
+  /**
+   * One step by finger. A finger takes over from any key, because a key can be let go without the page hearing. If the
+   * same touch has just bumped that way, it has had its answer.
+   */
+  swipe(dir: Dir, bumped = false): void {
     this.held = [];
+    if (bumped && dir === this.view.facing) return;
     this.press(dir);
   }
 
