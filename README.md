@@ -4,6 +4,9 @@ A web game for young children, with two worlds. In **Fire Town** a fire truck fe
 **Island Sea** a sailboat brings flowers to sleepy islands. It needs no reading, nothing can be lost, and no board can
 get stuck. The chick drives the Little trail, for about age 5, and the fox drives the Big trail, for about age 7.
 
+It replaces two earlier games, [RescueAdventureGame](https://github.com/ajschaye/RescueAdventureGame) and
+[WayfinderAdventureGame](https://github.com/ajschaye/WayfinderAdventureGame).
+
 ## Run it
 
 ```sh
@@ -73,3 +76,8 @@ something beside the road to see its trick, and tap the truck or boat for a hint
 - `src/audio/` makes every sound and both tunes in code. There are no sound files.
 - Progress is saved in this browser only, and nothing is sent anywhere.
 - `src/App.tsx` shows a picture button if anything breaks, so a child never meets a blank page.
+
+## Licence
+
+[MIT](LICENSE). The art and the sound were made in code for this game. The Fredoka font comes under the SIL Open Font
+License, and React under MIT. The build puts both of those licences in `dist/third-party-licenses.txt`.
