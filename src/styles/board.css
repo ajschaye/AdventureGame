@@ -4,7 +4,8 @@
 
 /* Takes every touch on the world, on the board and around it. */
 /* It is its own layer, so no sprite can stand in front of the buttons or the win screen. */
-.world { touch-action: none; isolation: isolate; }
+.world, .stage, .board, .cell { touch-action: none; }
+.world { isolation: isolate; }
 
 .stage {
   position: absolute;
@@ -173,6 +174,7 @@
 .slot.empty .slot-art { opacity: 0.4; filter: grayscale(1); }
 .slot.full .slot-art, .slot.done .slot-art { animation: pop-in 380ms ease-out; }
 @media (orientation: landscape) { .slots { flex-direction: column; padding: 10px 6px; } }
+@media (orientation: landscape) and (max-height: 400px) { .slots { gap: 4px; padding: 7px 5px; } .slot { width: 31px; height: 31px; } }
 
 /* Winning */
 .win { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 52vmin), rgb(78 66 190 / 0.62); animation: fade-in 260ms ease-out; }

@@ -89,6 +89,7 @@ function Visit({ address, onReplay }: { address: PlayAddress; onReplay: () => vo
       nearVehicle: (c) => distance(level, c, vehicle()) <= 1,
       steer: (c) => session.steer(c),
       swipe: (dir) => session.press(dirFromScreen(turned(), dir)),
+      stop: () => session.clearInput(),
       tapVehicle: () => {
         play(theme.sounds.horn);
         session.showHint();

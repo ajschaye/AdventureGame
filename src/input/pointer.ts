@@ -9,6 +9,8 @@ export type PointerGame = {
   /** One step in a screen direction. */
   swipe(dir: Dir): void;
   tapVehicle(): void;
+  /** The system took the pointer away, so nobody knows where the finger is. */
+  stop(): void;
 };
 
 const TRAVEL = 24;
@@ -84,7 +86,9 @@ export function listenToPointer(element: HTMLElement, game: PointerGame): () => 
     press = null;
   };
   const cancel = (e: PointerEvent) => {
-    if (press?.id === e.pointerId) forget();
+    if (press?.id !== e.pointerId) return;
+    forget();
+    game.stop();
   };
   const prevent = (e: Event) => e.preventDefault();
 

@@ -32,7 +32,7 @@ export function Win({ theme, sticker, gold, friend, onNext, onReplay }: WinProps
       <div className="win-card">
         <div className="podium">
           <Cheer kind={friend} />
-          <div className="prize"><StickerBadge sticker={sticker} gold={gold} /></div>
+          <div className="prize" data-sticker={theme.stickers.indexOf(sticker) + 1} data-rim={gold ? 'gold' : 'white'}><StickerBadge sticker={sticker} gold={gold} /></div>
           <Cheer kind={other} late />
         </div>
         <div className="win-buttons">
